@@ -31,9 +31,6 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var uniforms = Uniforms()
     private var list: [Sprite] = []
 
-    /// The height of the score strip above the cloth, in points.
-    static let topInset: CGFloat = 84
-
     init(view: MTKView, session: Session) throws {
         guard let device = view.device, let queue = device.makeCommandQueue() else {
             throw NSError(domain: "LooseThreads", code: 1, userInfo: [NSLocalizedDescriptionKey: "This Mac has no Metal device."])
@@ -121,11 +118,17 @@ final class Renderer: NSObject, MTKViewDelegate {
 
     @MainActor private func prepareUniforms(_ size: Vec, _ backing: Float, _ dt: Float) {
         let round = session.round
-        let top = Float(Self.topInset) * backing
+        let points = CGSize(width: CGFloat(size.x / backing), height: CGFloat(size.y / backing))
+        let top = Float(Layout.strip(points)) * backing
         let margin: Float = 34 * backing
         let world = round.rules.size
-        let scale = min((size.x - margin * 2) / world.x, (size.y - top - margin) / world.y)
+        var scale = min((size.x - margin * 2) / world.x, (size.y - top - margin) / world.y)
         var origin = Vec((size.x - world.x * scale) / 2, top + (size.y - top - margin - world.y * scale) / 2 + 8 * backing)
+        if session.phase == .menu {
+            // Behind the menu, the cloth fills the window and its hem stays out of view.
+            scale = max(size.x / world.x, size.y / world.y) * 1.01
+            origin = (size - world * scale) / 2
+        }
 
         let shake = session.effects.trauma * session.effects.trauma * (session.reducesMotion ? 0 : 1)
         let t = Float(CACurrentMediaTime().truncatingRemainder(dividingBy: 1000))

@@ -3,6 +3,15 @@
 build/
 DerivedData/
 
+# XcodeGen makes the project from project.yml
+*.xcodeproj/
+
+# Signing files must never be in git
+*.p8
+*.p12
+*.cer
+*.provisionprofile
+
 # Xcode and Swift Package Manager
 .swiftpm/
 xcuserdata/

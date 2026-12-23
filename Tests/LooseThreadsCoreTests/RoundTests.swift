@@ -110,15 +110,47 @@ final class RoundTests: XCTestCase {
     }
 
     func testMatchNeedsTargetAndLeadOfTwo() {
-        var match = Match(players: 2)
-        XCTAssertEqual(match.target, 10)
-        for _ in 0 ..< 9 { match.addPoint(to: 0); match.addPoint(to: 1) }
-        match.addPoint(to: 0)
-        XCTAssertNil(match.winner)
-        match.addPoint(to: 0)
-        XCTAssertEqual(match.winner, 0)
-        XCTAssertEqual(Match(players: 6).target, 50)
+        for players in [2, 6] {
+            var match = Match(players: players, target: 10)
+            XCTAssertEqual(match.target, 10)
+            for _ in 0 ..< 9 { match.addPoint(to: 0); match.addPoint(to: 1) }
+            // The score is 10 to 9, so the lead is too small.
+            match.addPoint(to: 0)
+            XCTAssertNil(match.winner)
+            match.addPoint(to: 0)
+            XCTAssertEqual(match.winner, 0)
+        }
     }
+
+    func testMatchNeedsTargetAndNotOnlyLead() {
+        for players in [2, 6] {
+            var match = Match(players: players, target: 10)
+            for _ in 0 ..< 9 { match.addPoint(to: 0) }
+            XCTAssertNil(match.winner)
+            match.addPoint(to: 0)
+            XCTAssertEqual(match.winner, 0)
+        }
+    }
+
+    /// Plays duels between two levels. Returns the share of rounds that the first level wins.
+    private func share(_ first: Bot.Level, against second: Bot.Level, rounds: Int) -> Double {
+        let lock = NSLock()
+        var wins = 0.0
+        DispatchQueue.concurrentPerform(iterations: rounds) { seed in
+            let round = Round(players: 2, seed: UInt64(seed))
+            var bots = [Bot(level: first, seed: UInt64(seed * 2 + 1)), Bot(level: second, seed: UInt64(seed * 2 + 2))]
+            while !round.finished && round.elapsed < 180 {
+                for i in 0 ..< 2 where round.needles[i].alive { round.setInput(bots[i].decide(for: i, in: round), for: i) }
+                round.step()
+            }
+            let a = round.needles[0].alive, b = round.needles[1].alive
+            lock.withLock { wins += a == b ? 0.5 : (a ? 1 : 0) }
+        }
+        return wins / Double(rounds)
+    }
+
+    func testMediumBotIsStrongerThanEasyBot() { XCTAssertGreaterThan(share(.medium, against: .easy, rounds: 80), 0.6) }
+    func testHardBotIsStrongerThanMediumBot() { XCTAssertGreaterThan(share(.hard, against: .medium, rounds: 30), 0.7) }
 
     func testBotsPlayCompleteRounds() {
         // Each round is independent, so the test runs the rounds at the same time.

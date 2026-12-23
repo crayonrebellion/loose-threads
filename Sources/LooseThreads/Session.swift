@@ -12,17 +12,34 @@ struct Seat: Codable, Equatable {
     var role: Role
     var left: Key
     var right: Key
+    /// The name that the player typed. Without it, the game shows the name of the dye.
+    var name: String?
+
+    static let nameLimit = 12
+
+    /// Removes line breaks and outer spaces, and limits the length. Returns nil for an empty name.
+    static func clean(_ text: String) -> String? {
+        let line = text.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        let short = String(line.prefix(nameLimit)).trimmingCharacters(in: .whitespaces)
+        return short.isEmpty ? nil : short
+    }
 }
 
+/// The raw value is the number of points that a player needs to win.
 enum MatchLength: Int, CaseIterable {
-    case short = 5, standard = 10, long = 15
+    case short = 10, standard = 20, long = 30
     var title: String { self == .short ? "Short" : self == .standard ? "Standard" : "Long" }
+}
+
+extension Bot.Level {
+    var title: String { self == .easy ? "Easy" : self == .medium ? "Medium" : "Hard" }
 }
 
 struct Standing: Equatable, Identifiable {
     struct Timer: Equatable { var notion: Notion; var fraction: Double }
     var id: Int
     var dye: Int
+    var name: String
     var score: Int
     var alive: Bool
     var bot: Bool
@@ -38,18 +55,24 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
     @Published private(set) var phase = Phase.menu
     @Published private(set) var seats: [Seat] { didSet { save() } }
     @Published var fancy: Bool { didSet { store.set(fancy, forKey: "fancy") } }
-    @Published var length: MatchLength { didSet { store.set(length.rawValue, forKey: "length") } }
+    @Published var length: MatchLength { didSet { store.set(length.rawValue, forKey: "matchTarget") } }
+    @Published var botLevel: Bot.Level { didSet { store.set(botLevel.rawValue, forKey: "botLevel") } }
     @Published var musicOn: Bool { didSet { store.set(!musicOn, forKey: "musicOff"); sound.musicOn = musicOn } }
+    @Published var track: Track { didSet { store.set(track.rawValue, forKey: "track"); sound.track = track } }
     @Published var soundOn: Bool { didSet { store.set(!soundOn, forKey: "soundOff"); sound.effectsOn = soundOn } }
     @Published private(set) var capture: Capture?
+    /// The seat whose name the player types now.
+    @Published private(set) var naming: Int?
+    @Published var draft = ""
     @Published private(set) var notice: String?
     @Published private(set) var standings: [Standing] = []
     @Published private(set) var survivor: Int?
     @Published var showsGuide = false
+    @Published var showsMusic = false
 
     private(set) var round: Round
     private(set) var effects = Effects()
-    private(set) var match = Match(players: 2)
+    private(set) var match = Match(players: 2, target: MatchLength.standard.rawValue)
     let sound = Sound()
     let reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
@@ -77,10 +100,14 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
         let saved = store.data(forKey: "seats").flatMap { try? JSONDecoder().decode([Seat].self, from: $0) }
         seats = saved?.count == 6 ? saved! : Self.defaultSeats
         fancy = store.object(forKey: "fancy") as? Bool ?? true
-        length = MatchLength(rawValue: store.integer(forKey: "length")) ?? .standard
+        // The old key "length" held points per rival, so the game ignores it.
+        length = MatchLength(rawValue: store.integer(forKey: "matchTarget")) ?? .standard
+        botLevel = (store.object(forKey: "botLevel") as? Int).flatMap(Bot.Level.init) ?? .medium
         musicOn = !store.bool(forKey: "musicOff")
+        track = store.string(forKey: "track").flatMap(Track.init) ?? .treadle
         soundOn = !store.bool(forKey: "soundOff")
         round = Round(players: 4)
+        sound.track = track
         sound.musicOn = musicOn
         sound.effectsOn = soundOn
         startDemo()
@@ -90,11 +117,34 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
     var showsAim: Bool { phase == .ready }
     var target: Int { match.target }
     var players: Int { seats.filter { $0.role != .off }.count }
-    var plannedTarget: Int { max(1, players - 1) * length.rawValue }
+    var plannedTarget: Int { length.rawValue }
+
+    func name(ofSeat seat: Int) -> String { seats[seat].name ?? Dye.all[seat].name }
+    func name(of player: Int) -> String { name(ofSeat: dye(of: player)) }
 
     // MARK: Menu actions
 
+    func beginNaming(seat: Int) {
+        finishNaming()
+        capture = nil
+        notice = nil
+        draft = name(ofSeat: seat)
+        naming = seat
+        sound.play(.tap)
+    }
+
+    /// Stores the typed name. An empty name gives the default name again.
+    func finishNaming() {
+        guard let seat = naming else { return }
+        naming = nil
+        let name = Seat.clean(draft)
+        seats[seat].name = name == Dye.all[seat].name ? nil : name
+    }
+
+    func cancelNaming() { naming = nil }
+
     func setRole(_ role: Seat.Role, seat: Int) {
+        finishNaming()
         seats[seat].role = role
         capture = nil
         notice = nil
@@ -102,12 +152,14 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
     }
 
     func beginCapture(seat: Int, left: Bool) {
+        finishNaming()
         capture = Capture(seat: seat, left: left)
         notice = nil
         sound.play(.tap)
     }
 
     func startMatch() {
+        finishNaming()
         guard players >= 2 else {
             notice = "Add a second player to start. A player can be a person or a bot."
             return
@@ -115,8 +167,9 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
         capture = nil
         notice = nil
         showsGuide = false
+        showsMusic = false
         active = seats.indices.filter { seats[$0].role != .off }
-        match = Match(players: active.count, pointsPerRival: length.rawValue)
+        match = Match(players: active.count, target: length.rawValue)
         prepareRound()
     }
 
@@ -135,7 +188,7 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
 
     private func prepareRound() {
         round = Round(players: active.count, rules: Round.Rules(buttons: fancy))
-        bots = active.indices.map { _ in Bot(seed: .random(in: 0 ... .max)) }
+        bots = active.indices.map { _ in Bot(level: botLevel, seed: .random(in: 0 ... .max)) }
         effects.reset()
         survivor = nil
         clock = 0
@@ -155,17 +208,27 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
 
     // MARK: Keyboard
 
-    private static let space: UInt16 = 49, escape: UInt16 = 53, enter: UInt16 = 36
+    private static let space: UInt16 = 49, escape: UInt16 = 53, enter: UInt16 = 36, keypadEnter: UInt16 = 76, tab: UInt16 = 48
     private static let reserved: Set<UInt16> = [49, 53, 36, 48, 35]   // Space, Escape, Return, Tab, P
 
     /// Returns true when the game used the key.
     func keyDown(_ key: Key, repeats: Bool) -> Bool {
+        if let seat = naming {
+            // The text field gets all keys except these.
+            switch key.code {
+            case Self.escape: cancelNaming()
+            case Self.enter, Self.keypadEnter: finishNaming()
+            case Self.tab: beginNaming(seat: (seat + 1) % seats.count)
+            default: return false
+            }
+            return true
+        }
         if repeats { return true }
         pressed.insert(key.code)
         if let slot = capture { bind(key, to: slot); return true }
 
         switch (phase, key.code) {
-        case (.menu, Self.escape): showsGuide = false
+        case (.menu, Self.escape): showsGuide = false; showsMusic = false
         case (.menu, Self.space), (.menu, Self.enter): startMatch()
         case (.ready, Self.space):
             phase = .playing
@@ -193,7 +256,7 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
             let taken = (seat.left.code == key.code && !(i == slot.seat && slot.left))
                 || (seat.right.code == key.code && !(i == slot.seat && !slot.left))
             if taken {
-                notice = "\(Dye.all[i].name) already uses \(key.label). Press a different key."
+                notice = "\(name(ofSeat: i)) already uses \(key.label). Press a different key."
                 return
             }
         }
@@ -300,11 +363,11 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
         var list: [Standing] = []
         for i in active.indices {
             var timers: [Standing.Timer] = []
-            for e in round.needles[i].effects.suffix(4) {
+            for e in round.needles[i].effects.suffix(3) {
                 let fraction = (Double(e.remaining / e.notion.duration) * 24).rounded(.up) / 24
                 timers.append(.init(notion: e.notion, fraction: fraction))
             }
-            list.append(Standing(id: i, dye: active[i], score: match.scores[i], alive: round.needles[i].alive,
+            list.append(Standing(id: i, dye: active[i], name: name(of: i), score: match.scores[i], alive: round.needles[i].alive,
                                  bot: seats[active[i]].role == .bot, timers: timers))
         }
         if list != standings { standings = list }

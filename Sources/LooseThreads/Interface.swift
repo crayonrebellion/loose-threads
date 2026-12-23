@@ -41,12 +41,11 @@ struct Applique: View {
 
     var body: some View {
         let shape = Lettering(text: text)
-        ZStack {
-            shape.fill(.black.opacity(0.55)).offset(x: 2, y: 4).blur(radius: 3)
+        ZStack(alignment: .leading) {
+            shape.fill(.black.opacity(0.55)).offset(x: 2, y: height * 0.05).blur(radius: 4)
             shape.fill(color)
-            shape.stroke(Color.black.opacity(0.28), lineWidth: 6).clipShape(shape)
-            shape.stroke(Palette.cream, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [5, 4.5]))
-                .padding(0)
+            shape.stroke(Color.black.opacity(0.28), lineWidth: height * 0.08).clipShape(shape)
+            shape.stroke(Palette.cream, style: StrokeStyle(lineWidth: height * 0.021, lineCap: .round, dash: [height * 0.066, height * 0.06]))
         }
         .frame(height: height)
         .accessibilityElement()
@@ -56,18 +55,20 @@ struct Applique: View {
 
 /// A woven cloth label. All panels of the interface use it.
 struct Label: ViewModifier {
+    @Environment(\.scale) private var k
     var tint: Color = Palette.ochre
     func body(content: Content) -> some View {
         content
             .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(Palette.ink.opacity(0.93))
-                    .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
+                RoundedRectangle(cornerRadius: 7 * k)
+                    .fill(Palette.ink.opacity(0.98))
+                    .shadow(color: .black.opacity(0.5), radius: 18 * k, y: 8 * k)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 2.5)
-                    .strokeBorder(tint.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [6, 5]))
-                    .padding(5)
+                RoundedRectangle(cornerRadius: 3 * k)
+                    .strokeBorder(tint.opacity(0.75), style: StrokeStyle(lineWidth: 2 * k, lineCap: .round, dash: [8 * k, 7 * k]))
+                    .padding(8 * k)
+                    .allowsHitTesting(false)
             )
     }
 }
@@ -76,18 +77,23 @@ struct RootView: View {
     @ObservedObject var session: Session
 
     var body: some View {
-        ZStack {
-            if session.phase == .menu {
-                Palette.ink.opacity(0.45).ignoresSafeArea()
-                MenuView(session: session)
-                if session.showsGuide { GuideView(session: session) }
-            } else {
-                VStack(spacing: 0) {
-                    ScoreStrip(session: session).frame(height: Renderer.topInset)
-                    Spacer()
+        GeometryReader { space in
+            ZStack {
+                if session.phase == .menu {
+                    Palette.ink.opacity(0.66).onTapGesture { session.finishNaming() }
+                    MenuView(session: session)
+                    if session.showsGuide { GuideView(session: session) }
+                    if session.showsMusic { MusicView(session: session) }
+                } else {
+                    VStack(spacing: 0) {
+                        ScoreStrip(session: session).frame(height: Layout.strip(space.size))
+                        Spacer(minLength: 0)
+                    }
+                    MessageView(session: session)
                 }
-                MessageView(session: session)
             }
+            .frame(width: space.size.width, height: space.size.height)
+            .environment(\.scale, Layout.scale(space.size))
         }
         .foregroundStyle(Palette.cream)
         .environment(\.colorScheme, .dark)
@@ -98,56 +104,71 @@ struct RootView: View {
 
 struct MenuView: View {
     @ObservedObject var session: Session
+    @Environment(\.scale) private var k
 
     var body: some View {
-        VStack(spacing: 26) {
-            HStack(spacing: 22) {
-                Applique(text: "Loose", color: Dye.all[0].color, height: 74).frame(width: 236)
-                Applique(text: "Threads", color: Dye.all[1].color, height: 74).frame(width: 318)
-            }
-            VStack(spacing: 0) {
-                ForEach(session.seats.indices, id: \.self) { i in
-                    SeatRow(session: session, seat: i)
-                    if i < 5 { Rectangle().fill(Palette.cream.opacity(0.09)).frame(height: 1).padding(.horizontal, 22) }
-                }
-            }
-            .padding(.vertical, 12)
-            .frame(width: 640)
-            .modifier(Label())
-
-            Text(session.notice ?? prompt)
-                .font(Type.body(14))
-                .foregroundStyle(session.notice == nil ? Palette.soft : Palette.ochre)
-                .padding(.horizontal, 14)
-                .frame(height: 30)
-                .background(RoundedRectangle(cornerRadius: 5).fill(Palette.ink.opacity(0.85)))
-
-            HStack(spacing: 26) {
-                Choice(title: "Mode", options: [("Plain", false), ("Fancy", true)], value: $session.fancy)
-                Choice(title: "Match", options: MatchLength.allCases.map { ($0.title, $0) }, value: $session.length)
-            }
-
-            HStack(spacing: 14) {
-                Button("Button guide") { session.showsGuide = true }.buttonStyle(Quiet())
-                Button { session.startMatch() } label: {
-                    HStack(spacing: 12) {
-                        Text("Start to sew").font(Type.slab(20))
-                        Text("Space").font(Type.body(12, heavy: true)).opacity(0.65)
+        VStack(spacing: 44 * k) {
+            HStack(alignment: .center, spacing: 72 * k) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Applique(text: "Loose", color: Dye.all[0].color, height: 96 * k)
+                    Applique(text: "Threads", color: Dye.all[1].color, height: 96 * k).padding(.top, 20 * k)
+                    VStack(alignment: .leading, spacing: 14 * k) {
+                        Choice(title: "Mode", options: [("Plain", false), ("Fancy", true)], value: $session.fancy)
+                        Choice(title: "Match", options: MatchLength.allCases.map { ($0.title, $0) }, value: $session.length)
+                        Choice(title: "Bots", options: Bot.Level.allCases.map { ($0.title, $0) }, value: $session.botLevel)
                     }
-                    .padding(.horizontal, 28).padding(.vertical, 13)
-                    .foregroundStyle(Palette.ink)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Palette.ochre))
+                    .padding(.top, 40 * k)
+                    Text(session.notice ?? prompt)
+                        .font(Type.body(18 * k))
+                        .lineSpacing(5 * k)
+                        .foregroundStyle(session.notice == nil ? Palette.soft : Palette.ochre)
+                        .frame(height: 84 * k, alignment: .topLeading)
+                        .padding(.top, 26 * k)
+                    startButton.padding(.top, 14 * k)
                 }
-                .buttonStyle(.plain)
-                Button(session.musicOn ? "Music on" : "Music off") { session.musicOn.toggle() }.buttonStyle(Quiet())
-                Button(session.soundOn ? "Sound on" : "Sound off") { session.soundOn.toggle() }.buttonStyle(Quiet())
+                .frame(width: 420 * k, alignment: .leading)
+                // A soft shade keeps the text clear when threads pass behind it.
+                .background(Palette.ink.opacity(0.85).padding(-26 * k).blur(radius: 26 * k))
+
+                VStack(spacing: 0) {
+                    ForEach(session.seats.indices, id: \.self) { i in
+                        SeatRow(session: session, seat: i)
+                        if i < 5 {
+                            Rectangle().fill(Palette.cream.opacity(0.09)).frame(height: 1).padding(.horizontal, 36 * k)
+                        }
+                    }
+                }
+                .padding(.vertical, 20 * k)
+                .frame(width: 680 * k)
+                .modifier(Label())
             }
+            HStack(spacing: 16 * k) {
+                Button("Button guide") { session.finishNaming(); session.showsGuide = true }
+                Button(session.musicOn ? "Music: \(session.track.title)" : "Music: Off") { session.finishNaming(); session.showsMusic = true }
+                Button(session.soundOn ? "Sound on" : "Sound off") { session.soundOn.toggle() }
+                Button("Full screen") { NSApp.keyWindow?.toggleFullScreen(nil) }
+            }
+            .buttonStyle(Quiet())
         }
-        .padding(30)
+        .padding(.top, 16 * k)
+    }
+
+    private var startButton: some View {
+        Button { session.startMatch() } label: {
+            HStack(spacing: 18 * k) {
+                Text("Start to sew").font(Type.slab(30 * k))
+                Text("Space").font(Type.body(17 * k, heavy: true)).opacity(0.65)
+            }
+            .frame(width: 420 * k, height: 78 * k)
+            .foregroundStyle(Palette.ink)
+            .background(RoundedRectangle(cornerRadius: 7 * k).fill(Palette.ochre))
+        }
+        .buttonStyle(.plain)
     }
 
     private var prompt: String {
-        if let c = session.capture { return "Press the \(c.left ? "left" : "right") key for \(Dye.all[c.seat].name). Escape cancels." }
+        if let c = session.capture { return "Press the \(c.left ? "left" : "right") key for \(session.name(ofSeat: c.seat)). Escape cancels." }
+        if session.naming != nil { return "Type a name of up to \(Seat.nameLimit) characters. Press Return to save it." }
         let mode = session.fancy ? "Collect buttons for special effects." : "This mode has no buttons."
         return "\(mode) The first player with \(session.plannedTarget) points and a lead of 2 wins."
     }
@@ -155,39 +176,38 @@ struct MenuView: View {
 
 struct SeatRow: View {
     @ObservedObject var session: Session
+    @Environment(\.scale) private var k
     var seat: Int
 
     var body: some View {
         let dye = Dye.all[seat]
         let role = session.seats[seat].role
         HStack(spacing: 0) {
-            Spool(color: dye.color, size: 30).opacity(role == .off ? 0.4 : 1).frame(width: 46, alignment: .leading)
-            Text(dye.name)
-                .font(Type.slab(21))
-                .foregroundStyle(dye.color.opacity(role == .off ? 0.5 : 1))
-                .frame(width: 128, alignment: .leading)
-            HStack(spacing: 2) {
+            Spool(color: dye.color, size: 44 * k).opacity(role == .off ? 0.4 : 1).frame(width: 66 * k, alignment: .leading)
+            NameTag(session: session, seat: seat, dim: role == .off)
+                .frame(width: 142 * k, alignment: .leading)
+                .padding(.trailing, 10 * k)
+            HStack(spacing: 2 * k) {
                 ForEach(Seat.Role.allCases, id: \.self) { r in
                     Button { session.setRole(r, seat: seat) } label: {
                         Text(r.rawValue)
-                            .font(Type.body(13, heavy: r == role))
-                            .frame(width: 58, height: 26)
-                            .foregroundStyle(r == role ? Palette.cream : Palette.soft.opacity(0.75))
-                            .background(RoundedRectangle(cornerRadius: 4).fill(Palette.cream.opacity(r == role ? 0.16 : 0)))
+                            .font(Type.body(18 * k, heavy: r == role))
+                            .fixedSize()
+                            .frame(width: 76 * k, height: 42 * k)
+                            .foregroundStyle(r == role ? Palette.cream : Palette.soft.opacity(0.85))
+                            .background(RoundedRectangle(cornerRadius: 6 * k).fill(Palette.cream.opacity(r == role ? 0.17 : 0)))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
             if role == .person {
-                HStack(spacing: 8) { keyCap(left: true); keyCap(left: false) }
-            } else if role == .bot {
-                Text("The computer steers").font(Type.body(13)).foregroundStyle(Palette.soft.opacity(0.8))
+                HStack(spacing: 10 * k) { keyCap(left: true); keyCap(left: false) }
             }
         }
-        .padding(.horizontal, 26)
-        .frame(height: 50)
+        .padding(.horizontal, 36 * k)
+        .frame(height: 88 * k)
     }
 
     private func keyCap(left: Bool) -> some View {
@@ -195,15 +215,78 @@ struct SeatRow: View {
         let key = left ? session.seats[seat].left : session.seats[seat].right
         return Button { session.beginCapture(seat: seat, left: left) } label: {
             Text(waits ? "Press" : key.label)
-                .font(Type.body(15, heavy: true))
-                .frame(minWidth: 40).padding(.horizontal, 8).frame(height: 32)
+                .font(Type.body((waits || key.label.count > 2 ? 16 : 22) * k, heavy: true))
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 5 * k)
+                .frame(width: 66 * k, height: 50 * k)
                 .foregroundStyle(waits ? Palette.ink : Palette.cream)
-                .background(RoundedRectangle(cornerRadius: 5).fill(waits ? Palette.ochre : Palette.cream.opacity(0.12)))
-                .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.3)).frame(height: 2).padding(.horizontal, 3) }
+                .background(RoundedRectangle(cornerRadius: 7 * k).fill(waits ? Palette.ochre : Palette.cream.opacity(0.13)))
+                .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.3)).frame(height: 3 * k).padding(.horizontal, 4 * k) }
         }
         .buttonStyle(.plain)
         .help(left ? "Change the left key" : "Change the right key")
         .accessibilityLabel("\(left ? "Left" : "Right") key: \(key.label)")
+    }
+}
+
+/// The name of a player. A click changes it into a text field.
+struct NameTag: View {
+    @ObservedObject var session: Session
+    @Environment(\.scale) private var k
+    @FocusState private var focused: Bool
+    var seat: Int
+    var dim: Bool
+
+    var body: some View {
+        let edits = session.naming == seat
+        let color = Dye.all[seat].color.opacity(dim && !edits ? 0.55 : 1)
+        Group {
+            if edits {
+                TextField("", text: $session.draft, prompt: Text(Dye.all[seat].name))
+                    .textFieldStyle(.plain)
+                    .font(Type.slab(size(of: session.draft)))
+                    .focused($focused)
+                    .onAppear { focused = true }
+                    .onChange(of: focused) { _, now in if !now && session.naming == seat { session.finishNaming() } }
+                    .onChange(of: session.draft) { _, text in
+                        if text.count > Seat.nameLimit { session.draft = String(text.prefix(Seat.nameLimit)) }
+                    }
+                    .accessibilityLabel("Name of player \(seat + 1)")
+            } else {
+                Button { session.beginNaming(seat: seat) } label: {
+                    Text(session.name(ofSeat: seat))
+                        .font(Type.slab(size(of: session.name(ofSeat: seat))))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: 46 * k)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Change the name")
+                .accessibilityLabel("Name: \(session.name(ofSeat: seat))")
+            }
+        }
+        .foregroundStyle(color)
+        .frame(height: 46 * k)
+        .overlay(alignment: .bottom) {
+            // The stitched line shows that the name can change.
+            Seam().stroke(edits ? Palette.ochre : Palette.cream.opacity(0.28),
+                          style: StrokeStyle(lineWidth: (edits ? 2.4 : 1.6) * k, lineCap: .round, dash: [5 * k, 5 * k]))
+                .frame(height: 2 * k)
+        }
+    }
+
+    /// Long names get a smaller font, so that the full name stays visible.
+    private func size(of text: String) -> CGFloat {
+        let font = NSFont(name: "Rockwell-Bold", size: 29) ?? .boldSystemFont(ofSize: 29)
+        let width = (text as NSString).size(withAttributes: [.font: font]).width
+        return 29 * k * min(1, 134 / max(width, 1))
+    }
+}
+
+struct Seam: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { $0.move(to: CGPoint(x: rect.minX, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)) }
     }
 }
 
@@ -236,74 +319,130 @@ struct Choice<Value: Equatable>: View {
     var title: String
     var options: [(String, Value)]
     @Binding var value: Value
+    @Environment(\.scale) private var k
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(title).font(Type.body(14)).foregroundStyle(Palette.soft)
-            HStack(spacing: 2) {
+        HStack(spacing: 0) {
+            Text(title).font(Type.body(19 * k)).foregroundStyle(Palette.soft).frame(width: 84 * k, alignment: .leading)
+            HStack(spacing: 2 * k) {
                 ForEach(options, id: \.0) { name, option in
                     Button { value = option } label: {
                         Text(name)
-                            .font(Type.body(14, heavy: option == value))
-                            .padding(.horizontal, 14).frame(height: 30)
-                            .foregroundStyle(option == value ? Palette.ink : Palette.cream.opacity(0.8))
-                            .background(RoundedRectangle(cornerRadius: 4).fill(option == value ? Palette.cream : .clear))
+                            .font(Type.body(19 * k, heavy: option == value))
+                            .fixedSize()
+                            .padding(.horizontal, 18 * k).frame(height: 44 * k)
+                            .foregroundStyle(option == value ? Palette.ink : Palette.cream.opacity(0.85))
+                            .background(RoundedRectangle(cornerRadius: 6 * k).fill(option == value ? Palette.cream : .clear))
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-            .padding(3)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Palette.ink.opacity(0.9)))
+            .padding(4 * k)
+            .background(RoundedRectangle(cornerRadius: 9 * k).fill(Palette.ink.opacity(0.9)))
         }
     }
 }
 
 struct Quiet: ButtonStyle {
+    @Environment(\.scale) private var k
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Type.body(14))
-            .padding(.horizontal, 15).frame(height: 36)
-            .background(RoundedRectangle(cornerRadius: 5).fill(Palette.ink.opacity(configuration.isPressed ? 1 : 0.85)))
+            .font(Type.body(18 * k))
+            .fixedSize()
+            .padding(.horizontal, 24 * k).frame(height: 50 * k)
+            .background(RoundedRectangle(cornerRadius: 7 * k).fill(Palette.ink.opacity(configuration.isPressed ? 1 : 0.85)))
+            .contentShape(Rectangle())
+    }
+}
+
+/// The list of songs. A click plays the song immediately, so the player can compare them.
+struct MusicView: View {
+    @ObservedObject var session: Session
+    @Environment(\.scale) private var k
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.62).onTapGesture { session.showsMusic = false }
+            VStack(alignment: .leading, spacing: 12 * k) {
+                HStack {
+                    Text("Music").font(Type.slab(38 * k))
+                    Spacer()
+                    Button("Close") { session.showsMusic = false }.buttonStyle(Quiet())
+                }
+                .padding(.bottom, 14 * k)
+                ForEach(Array(Track.allCases.enumerated()), id: \.element) { i, track in
+                    row(track.title, track.mood, Dye.all[i].color, selected: session.musicOn && session.track == track) {
+                        session.track = track
+                        session.musicOn = true
+                    }
+                }
+                row("Off", "The game plays without music.", Dye.all[5].color, selected: !session.musicOn) { session.musicOn = false }
+            }
+            .padding(48 * k)
+            .frame(width: 720 * k)
+            .modifier(Label())
+        }
+    }
+
+    private func row(_ title: String, _ detail: String, _ color: Color, selected: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 20 * k) {
+                Spool(color: color, size: 44 * k)
+                VStack(alignment: .leading, spacing: 3 * k) {
+                    Text(title).font(Type.slab(25 * k)).foregroundStyle(selected ? Palette.ink : color)
+                    Text(detail).font(Type.body(17 * k)).foregroundStyle(selected ? Palette.ink.opacity(0.8) : Palette.soft)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20 * k)
+            .frame(height: 82 * k)
+            .background(RoundedRectangle(cornerRadius: 7 * k).fill(selected ? Palette.cream : Palette.cream.opacity(0.05)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
 /// Explains each button. The outline of a button tells who feels the effect.
 struct GuideView: View {
     @ObservedObject var session: Session
+    @Environment(\.scale) private var k
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.5).ignoresSafeArea().onTapGesture { session.showsGuide = false }
-            VStack(alignment: .leading, spacing: 20) {
+            Color.black.opacity(0.62).onTapGesture { session.showsGuide = false }
+            VStack(alignment: .leading, spacing: 32 * k) {
                 HStack {
-                    Text("Button guide").font(Type.slab(26))
+                    Text("Button guide").font(Type.slab(38 * k))
                     Spacer()
                     Button("Close") { session.showsGuide = false }.buttonStyle(Quiet())
                 }
-                HStack(alignment: .top, spacing: 28) {
+                HStack(alignment: .top, spacing: 36 * k) {
                     column("Round: for you", .me)
                     column("Scalloped: for rivals", .rivals)
                     column("Square: for everyone", .everyone)
                 }
             }
-            .padding(30)
-            .frame(width: 860)
+            .padding(48 * k)
+            .frame(width: 1190 * k)
             .modifier(Label())
         }
     }
 
     private func column(_ title: String, _ audience: Audience) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(Type.body(15, heavy: true)).foregroundStyle(audience.color)
+        VStack(alignment: .leading, spacing: 24 * k) {
+            Text(title).font(Type.body(21 * k, heavy: true)).foregroundStyle(audience.color)
             ForEach(Notion.allCases.filter { $0.audience == audience }, id: \.self) { n in
-                HStack(spacing: 12) {
-                    NotionBadge(notion: n, size: 36)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(n.title).font(Type.body(14, heavy: true))
-                        Text(n.summary).font(Type.body(12.5)).foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 18 * k) {
+                    NotionBadge(notion: n, size: 54 * k)
+                    VStack(alignment: .leading, spacing: 3 * k) {
+                        Text(n.title).font(Type.body(20 * k, heavy: true))
+                        Text(n.summary).font(Type.body(16.5 * k)).foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                .frame(minHeight: 60 * k)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -354,50 +493,61 @@ struct Scallop: Shape {
 
 struct ScoreStrip: View {
     @ObservedObject var session: Session
+    @Environment(\.scale) private var k
 
     var body: some View {
-        HStack(spacing: 22) {
+        HStack(spacing: 0) {
             ForEach(session.standings) { s in
                 let dye = Dye.all[s.dye]
-                HStack(spacing: 9) {
-                    Spool(color: dye.color, size: 34)
+                HStack(spacing: 12 * k) {
+                    Spool(color: dye.color, size: 48 * k)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(s.bot ? "\(dye.name) (bot)" : dye.name).font(Type.body(12, heavy: true)).foregroundStyle(dye.color)
-                        HStack(spacing: 9) {
-                            Text("\(s.score)").font(Type.slab(25)).monospacedDigit().contentTransition(.numericText(value: Double(s.score)))
-                            ForEach(Array(s.timers.enumerated()), id: \.offset) { _, t in
-                                NotionBadge(notion: t.notion, size: 18, fraction: t.fraction)
+                        HStack(alignment: .firstTextBaseline, spacing: 6 * k) {
+                            Text(s.name).font(Type.body(18 * k, heavy: true)).foregroundStyle(dye.color)
+                                .lineLimit(1).minimumScaleFactor(0.6)
+                            if s.bot { Text("bot").font(Type.body(15 * k)).foregroundStyle(Palette.soft).fixedSize() }
+                        }
+                        HStack(spacing: 10 * k) {
+                            Text("\(s.score)").font(Type.slab(38 * k)).monospacedDigit()
+                                .contentTransition(.numericText(value: Double(s.score)))
+                            HStack(spacing: 3 * k) {
+                                ForEach(Array(s.timers.enumerated()), id: \.offset) { _, t in
+                                    NotionBadge(notion: t.notion, size: 23 * k, fraction: t.fraction)
+                                }
                             }
                         }
-                        .frame(height: 30)
+                        .fixedSize()
+                        .frame(height: 44 * k)
                     }
                 }
-                .fixedSize()
+                .padding(.trailing, 14 * k)
+                .frame(maxWidth: 210 * k, alignment: .leading)
                 .opacity(s.alive ? 1 : 0.38)
                 .animation(.spring(duration: 0.3), value: s.score)
             }
             Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: 1) {
-                Text("First to \(session.target)").font(Type.slab(18))
-                Text("with a lead of 2").font(Type.body(12)).foregroundStyle(Palette.soft)
+            VStack(alignment: .trailing, spacing: 3 * k) {
+                Text("First to \(session.target)").font(Type.slab(26 * k))
+                Text("with a lead of 2").font(Type.body(16 * k)).foregroundStyle(Palette.soft)
             }
             .fixedSize()
         }
-        .padding(.horizontal, 34)
-        .padding(.top, 14)
+        .padding(.horizontal, 40 * k)
+        .padding(.top, 22 * k)
     }
 }
 
 struct MessageView: View {
     @ObservedObject var session: Session
+    @Environment(\.scale) private var k
 
     var body: some View {
         switch session.phase {
-        case .ready: card("Threads ready", "The dashes show the direction of each needle.", [("Space", "start"), ("Esc", "menu")], low: true)
+        case .ready: bar("Threads ready", [("Space", "start"), ("Esc", "menu")])
         case .paused: card("Paused", "The needles wait for you.", [("Space", "continue"), ("Esc", "menu")])
         case .roundOver:
-            card(session.survivor.map { "\(name($0)) wins the round" } ?? "Nobody survived", nil,
-                 [("Space", "next round"), ("Esc", "menu")], tint: session.survivor.map(color), low: true)
+            bar(session.survivor.map { "\(name($0)) wins the round" } ?? "Nobody survived",
+                [("Space", "next round"), ("Esc", "menu")], tint: session.survivor.map(color))
         case .matchOver:
             let winner = session.match.winner ?? 0
             card("\(name(winner)) wins the match", "Final score: \(session.match.scores[winner]) points", [("Space", "menu")], tint: color(winner))
@@ -405,29 +555,44 @@ struct MessageView: View {
         }
     }
 
-    private func name(_ player: Int) -> String { Dye.all[session.dye(of: player)].name }
+    private func name(_ player: Int) -> String { session.name(of: player) }
     private func color(_ player: Int) -> Color { Dye.all[session.dye(of: player)].color }
 
-    private func card(_ title: String, _ detail: String?, _ keys: [(String, String)], tint: Color? = nil, low: Bool = false) -> some View {
+    /// A low bar at the lower edge. It stays below the area where the needles start, so it covers no needle.
+    private func bar(_ title: String, _ keys: [(String, String)], tint: Color? = nil) -> some View {
         VStack {
             Spacer()
-            VStack(spacing: 10) {
-                Text(title).font(Type.slab(28)).foregroundStyle(tint ?? Palette.cream)
-                if let detail { Text(detail).font(Type.body(14)).foregroundStyle(Palette.soft) }
-                HStack(spacing: 18) {
-                    ForEach(keys, id: \.0) { key, action in
-                        HStack(spacing: 7) {
-                            Text(key).font(Type.body(12, heavy: true)).padding(.horizontal, 9).frame(height: 24)
-                                .background(RoundedRectangle(cornerRadius: 4).fill(Palette.cream.opacity(0.15)))
-                            Text(action).font(Type.body(14))
-                        }
-                    }
-                }
-                .padding(.top, 4)
+            HStack(spacing: 44 * k) {
+                Text(title).font(Type.slab(32 * k)).foregroundStyle(tint ?? Palette.cream)
+                hints(keys)
             }
-            .padding(.horizontal, 38).padding(.vertical, 24)
+            .fixedSize()
+            .padding(.horizontal, 44 * k)
+            .frame(height: 88 * k)
             .modifier(Label(tint: tint ?? Palette.ochre))
-            if low { Color.clear.frame(height: 58) } else { Spacer() }
+            .padding(.bottom, 26 * k)
+        }
+    }
+
+    private func card(_ title: String, _ detail: String, _ keys: [(String, String)], tint: Color? = nil) -> some View {
+        VStack(spacing: 16 * k) {
+            Text(title).font(Type.slab(46 * k)).foregroundStyle(tint ?? Palette.cream)
+            Text(detail).font(Type.body(21 * k)).foregroundStyle(Palette.soft)
+            hints(keys).padding(.top, 10 * k)
+        }
+        .padding(.horizontal, 72 * k).padding(.vertical, 48 * k)
+        .modifier(Label(tint: tint ?? Palette.ochre))
+    }
+
+    private func hints(_ keys: [(String, String)]) -> some View {
+        HStack(spacing: 30 * k) {
+            ForEach(keys, id: \.0) { key, action in
+                HStack(spacing: 11 * k) {
+                    Text(key).font(Type.body(18 * k, heavy: true)).padding(.horizontal, 15 * k).frame(height: 38 * k)
+                        .background(RoundedRectangle(cornerRadius: 6 * k).fill(Palette.cream.opacity(0.15)))
+                    Text(action).font(Type.body(20 * k))
+                }
+            }
         }
     }
 }

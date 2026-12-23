@@ -63,3 +63,23 @@ enum Type {
     }
     static func slab(_ size: CGFloat) -> Font { .custom("Rockwell-Bold", size: size) }
 }
+
+/// The interface has one design size. All text and spaces grow or shrink with the window.
+enum Layout {
+    static let design = CGSize(width: 1280, height: 860)
+
+    static func scale(_ size: CGSize) -> CGFloat {
+        min(max(min(size.width / design.width, size.height / design.height), 0.7), 2.5)
+    }
+
+    /// The height of the score strip above the cloth, in points.
+    static func strip(_ size: CGSize) -> CGFloat { 116 * scale(size) }
+}
+
+private struct ScaleKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
+extension EnvironmentValues {
+    var scale: CGFloat {
+        get { self[ScaleKey.self] }
+        set { self[ScaleKey.self] = newValue }
+    }
+}

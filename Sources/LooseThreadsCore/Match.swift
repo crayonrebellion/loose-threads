@@ -4,9 +4,9 @@ public struct Match: Sendable {
     public private(set) var scores: [Int]
     public let target: Int
 
-    public init(players: Int, pointsPerRival: Int = 10) {
+    public init(players: Int, target: Int) {
         scores = Array(repeating: 0, count: players)
-        target = max(1, players - 1) * pointsPerRival
+        self.target = target
     }
 
     public mutating func addPoint(to player: Int) { scores[player] += 1 }

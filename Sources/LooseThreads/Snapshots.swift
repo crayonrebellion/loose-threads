@@ -1,3 +1,5 @@
+// Only the Swift package contains this file. The app that players get does not.
+#if SNAPSHOTS
 import AppKit
 import LooseThreadsCore
 import MetalKit
@@ -5,11 +7,14 @@ import SwiftUI
 
 /// A developer tool. It plays a match without a window and writes images of each screen.
 /// Usage: LooseThreads --snapshots <folder>
+/// The files with the prefix "store-" have the size that App Store Connect needs: 2880 x 1800 pixels.
 @MainActor enum Snapshots {
     /// Prints the peak and the average level of each sound. A peak above 1 causes distortion.
     private static func checkSounds() {
         var sounds = Sound.Effect.allCases.map { ("\($0)", Synth.effect($0)) }
-        sounds.append(("music", Synth.music()))
+        let start = Date()
+        sounds += Track.allCases.map { ($0.title, $0.render()) }
+        print(String(format: "time to make all songs: %.1f s", Date().timeIntervalSince(start)))
         for (name, x) in sounds {
             let peak = x.map(abs).max() ?? 0
             let level = (x.reduce(0) { $0 + $1 * $1 } / Float(x.count)).squareRoot()
@@ -52,30 +57,85 @@ import SwiftUI
         check("escape opens the menu", s.phase == .menu)
     }
 
+    /// Types a name into the real text field of a hidden window.
+    private static func checkNames(_ folder: URL) {
+        let suite = "local.loosethreads.names"
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        let store = UserDefaults(suiteName: suite)!
+        let s = Session(store: store)
+        s.soundOn = false
+        s.musicOn = false
+        func check(_ name: String, _ good: Bool) { print(good ? "ok  \(name)" : "BAD \(name)") }
+        func wait() { RunLoop.main.run(until: Date().addingTimeInterval(0.25)) }
+
+        let window = NSWindow(contentRect: CGRect(x: -5000, y: -5000, width: 1280, height: 860), styleMask: [.titled], backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: RootView(session: s))
+        window.contentView = host
+        window.orderBack(nil)
+        wait()
+        check("no field has the focus at the start", !(window.firstResponder is NSText))
+        s.beginNaming(seat: 0)
+        wait()
+        let editor = window.firstResponder as? NSTextView
+        check("a click opens the text field", editor != nil)
+        editor?.selectAll(nil)
+        check("space goes to the text field", !s.keyDown(Key(code: 49, label: "Space"), repeats: false) && s.phase == .menu)
+        editor?.insertText("Ana Marija Petrovic", replacementRange: editor?.selectedRange() ?? NSRange())
+        wait()
+        if let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+            host.cacheDisplay(in: host.bounds, to: image)
+            try? image.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent("9-name-field.png"))
+        }
+        _ = s.keyDown(Key(code: 36, label: "Return"), repeats: false)
+        wait()
+        check("a long name becomes 12 characters or less: \(s.name(ofSeat: 0))", s.name(ofSeat: 0) == "Ana Marija P" && s.naming == nil)
+        s.beginNaming(seat: 1)
+        s.draft = "Nobody"
+        _ = s.keyDown(Key(code: 53, label: "Esc"), repeats: false)
+        check("escape keeps the old name", s.name(ofSeat: 1) == "Woad")
+        check("the name is saved", Session(store: store).name(ofSeat: 0) == "Ana Marija P")
+        s.beginNaming(seat: 0)
+        s.draft = "   "
+        s.finishNaming()
+        check("an empty name gives the default name", s.name(ofSeat: 0) == "Madder")
+        window.orderOut(nil)
+
+        // Settings from the previous version have no names. The game must still read them.
+        let old = #"{"role":"Person","left":{"code":0,"label":"A"},"right":{"code":1,"label":"S"}}"#
+        check("old settings stay valid", (try? JSONDecoder().decode(Seat.self, from: Data(old.utf8))) != nil)
+    }
+
     static func write(to folder: URL) {
         let suite = "local.loosethreads.snapshots"
         UserDefaults.standard.removePersistentDomain(forName: suite)
         let session = Session(store: UserDefaults(suiteName: suite)!)
         session.soundOn = false
         session.musicOn = false
-        let size = CGSize(width: 1280, height: 860)
-        let view = MTKView(frame: CGRect(origin: .zero, size: size), device: MTLCreateSystemDefaultDevice())
+        let standard = CGSize(width: 1280, height: 860)
+        let store = CGSize(width: 1440, height: 900)
+        let small = CGSize(width: 1000, height: 680)
+        let large = CGSize(width: 2048, height: 1152)
+        let view = MTKView(frame: CGRect(origin: .zero, size: standard), device: MTLCreateSystemDefaultDevice())
         view.colorPixelFormat = .bgra8Unorm
         let renderer = try! Renderer(view: view, session: session)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: Int(size.width) * 2, height: Int(size.height) * 2, mipmapped: false)
-        d.usage = [.renderTarget, .shaderRead]
-        d.storageMode = .shared
-        let texture = view.device!.makeTexture(descriptor: d)!
+        func makeTexture(_ size: CGSize) -> MTLTexture {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: Int(size.width) * 2, height: Int(size.height) * 2, mipmapped: false)
+            d.usage = [.renderTarget, .shaderRead]
+            d.storageMode = .shared
+            return view.device!.makeTexture(descriptor: d)!
+        }
 
-        func save(_ name: String) {
+        func save(_ name: String, _ size: CGSize? = nil) {
+            let size = size ?? standard
+            let texture = makeTexture(size)
             // The first frames let the lamp and hem colors reach their final values.
             for _ in 0 ..< 12 { renderer.drawFrame(into: texture, backing: 2, dt: 0.1) }
             let w = texture.width, h = texture.height
             let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                     space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                    bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+                                    bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
             texture.getBytes(context.data!, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
             let overlay = ImageRenderer(content: RootView(session: session).frame(width: size.width, height: size.height))
             overlay.scale = 2
@@ -92,26 +152,60 @@ import SwiftUI
 
         checkSounds()
         checkKeyboard()
+        checkNames(folder)
         run(6)
         save("1-menu")
+        save("1-menu-small", small)
+        save("1-menu-large", large)
+        session.musicOn = true
+        session.soundOn = true
+        save("store-2-menu", store)
+        session.musicOn = false
+        session.soundOn = false
         session.showsGuide = true
         save("2-guide")
+        save("store-5-guide", store)
+        save("2-guide-small", small)
         session.showsGuide = false
-        for seat in 0 ..< 6 { session.setRole(.bot, seat: seat) }
+        session.musicOn = true
+        session.showsMusic = true
+        save("2-music")
+        session.showsMusic = false
+        session.musicOn = false
+        for seat in 0 ..< 6 { session.setRole(seat < 2 ? .person : .bot, seat: seat) }
+        for (seat, name) in ["Ana", "WWWWWWWWWWWW", "Konstantin", "Đorđe", "Maximilian B"].enumerated() {
+            session.beginNaming(seat: seat)
+            session.draft = name
+            session.finishNaming()
+        }
+        save("1-menu-names")
+        for seat in 0 ..< 6 {
+            session.beginNaming(seat: seat)
+            session.draft = ""
+            session.finishNaming()
+            session.setRole(.bot, seat: seat)
+        }
+        session.botLevel = .hard
         session.length = .short
         press(space)
         save("3-ready")
         press(space)
         run(9)
         save("4-playing")
+        save("4-playing-small", small)
+        save("4-playing-large", large)
 
         // The bots play until each special scene occurs.
-        var lamp = false, wrap = false, snap = false
+        var busy = false, lamp = false, wrap = false, snap = false
         let start = Date()
         while Date().timeIntervalSince(start) < 25 && !(lamp && wrap && snap && session.phase == .matchOver) {
             session.advance(1.0 / 60)
             if session.phase == .playing {
-                if !lamp && session.round.lampOutRemaining > 3 { save("5-lamp-out"); lamp = true }
+                if !busy && session.round.elapsed > 15 && session.round.needles.filter(\.alive).count >= 4 && session.round.lampOutRemaining == 0 {
+                    save("store-1-playing", store)
+                    busy = true
+                }
+                if !lamp && session.round.lampOutRemaining > 3 { save("5-lamp-out"); save("store-3-lamp-out", store); lamp = true }
                 if !wrap && session.round.elapsed > 8 && session.round.needles.contains(where: { $0.alive && $0.has(.wrap) }) { save("6-open-hem"); wrap = true }
                 if !snap && session.round.elapsed > 12 && session.effects.lint.count > 60 { save("7-snap"); snap = true }
             } else if session.phase == .roundOver {
@@ -120,13 +214,16 @@ import SwiftUI
                 press(space)
             } else if session.phase == .matchOver {
                 save("8-match-over")
+                save("store-4-match-over", store)
                 break
             }
         }
 
         // Measures the cost of one frame late in a round.
+        let texture = makeTexture(large)
         let begin = CACurrentMediaTime()
         for _ in 0 ..< 120 { renderer.drawFrame(into: texture, backing: 2, dt: 1.0 / 120) }
         print(String(format: "frame time: %.2f ms with %d segments", (CACurrentMediaTime() - begin) / 120 * 1000, session.round.segments.count))
     }
 }
+#endif

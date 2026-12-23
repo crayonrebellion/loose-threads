@@ -13,7 +13,7 @@ final class GameWindow: NSWindow {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         session = Session()
-        let frame = NSRect(x: 0, y: 0, width: 1280, height: 880)
+        let frame = NSRect(x: 0, y: 0, width: 1440, height: 960)
         let cloth = MTKView(frame: frame, device: MTLCreateSystemDefaultDevice())
         cloth.colorPixelFormat = .bgra8Unorm
         cloth.preferredFramesPerSecond = 120
@@ -44,12 +44,14 @@ final class GameWindow: NSWindow {
         window.titlebarAppearsTransparent = true
         window.backgroundColor = .black
         window.contentView = cloth
-        window.contentMinSize = NSSize(width: 980, height: 720)
+        window.contentMinSize = NSSize(width: 1000, height: 680)
         window.collectionBehavior = [.fullScreenPrimary]
         window.delegate = self
         window.center()
-        window.setFrameAutosaveName("Game")
+        window.setFrameAutosaveName("GameWindow")
         window.makeKeyAndOrderFront(nil)
+        // The launch option "-fullScreen YES" opens the game in full screen.
+        if UserDefaults.standard.bool(forKey: "fullScreen") { window.toggleFullScreen(nil) }
         NSApp.activate(ignoringOtherApps: true)
         watchKeyboard()
     }
@@ -65,6 +67,8 @@ final class GameWindow: NSWindow {
                 self.session.keyUp(event.keyCode)
                 return event
             case .flagsChanged:
+                // Shift and Option belong to the text while a player types a name.
+                if self.session.naming != nil { return event }
                 guard let modifier = Self.modifiers[event.keyCode] else { return event }
                 if event.modifierFlags.rawValue & modifier.mask != 0 {
                     _ = self.session.keyDown(Key(code: event.keyCode, label: modifier.label), repeats: false)
@@ -111,6 +115,12 @@ final class GameWindow: NSWindow {
             NSMenuItem(title: "Hide Loose Threads", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
             NSMenuItem(title: "Quit Loose Threads", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
         ])
+        add("Edit", [
+            NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
+            NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
+            NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
+            NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
+        ])
         let full = NSMenuItem(title: "Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         full.keyEquivalentModifierMask = [.command, .control]
         add("Window", [
@@ -123,10 +133,12 @@ final class GameWindow: NSWindow {
 }
 
 MainActor.assumeIsolated {
+    #if SNAPSHOTS
     if let flag = CommandLine.arguments.firstIndex(of: "--snapshots"), flag + 1 < CommandLine.arguments.count {
         Snapshots.write(to: URL(fileURLWithPath: CommandLine.arguments[flag + 1]))
         exit(0)
     }
+    #endif
     let app = NSApplication.shared
     let delegate = AppDelegate()
     app.delegate = delegate
