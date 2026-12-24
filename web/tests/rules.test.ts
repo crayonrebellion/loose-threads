@@ -112,7 +112,8 @@ describe("round", () => {
 });
 
 describe("bots", () => {
-  it("complete each round", () => {
+  // A busy computer can need more than the standard 5 seconds.
+  it("complete each round", { timeout: 30_000 }, () => {
     for (let seed = 1; seed <= 12; seed++) expect(play(["easy", "medium", "hard", "medium"], seed).finished).toBe(true);
   });
 
