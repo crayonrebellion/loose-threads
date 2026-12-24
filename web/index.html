@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>%NAME%</title>
+<meta name="description" content="A needle duel in the browser for up to six players. Send a link to your friends and play. You do not need an account.">
+<meta name="theme-color" content="#0b1024">
+<meta property="og:title" content="%NAME%">
+<meta property="og:description" content="A needle duel for up to six players. Open the link and play. You do not need an account.">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+</head>
+<body>
+<canvas id="cloth" aria-hidden="true"></canvas>
+<div id="hud"></div>
+<div id="app"></div>
+<div id="live" role="status" aria-live="polite"></div>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="/src/client/main.ts"></script>
+</body>
+</html>
