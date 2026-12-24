@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+
+- The game leaves full screen before it quits, and it stops the graphics and the audio first.
+- The game does not crash when you close its window.
+- The game does not wait for a slow graphics processor, and it draws nothing while its window is hidden.
+
 ### Added
 
 - Matches for two to six players on one keyboard, with people and bots.

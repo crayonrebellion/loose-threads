@@ -10,11 +10,15 @@ final class GameWindow: NSWindow {
     private var window: NSWindow!
     private var renderer: Renderer!
     private var session: Session!
+    private var cloth: MTKView!
+    private var quits = false
+    /// True while the window changes to full screen. macOS ignores a second change during that time.
+    private var enters = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         session = Session()
         let frame = NSRect(x: 0, y: 0, width: 1440, height: 960)
-        let cloth = MTKView(frame: frame, device: MTLCreateSystemDefaultDevice())
+        cloth = MTKView(frame: frame, device: MTLCreateSystemDefaultDevice())
         cloth.colorPixelFormat = .bgra8Unorm
         cloth.preferredFramesPerSecond = 120
         do {
@@ -39,6 +43,8 @@ final class GameWindow: NSWindow {
 
         window = GameWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                             backing: .buffered, defer: false)
+        // The app delegate owns the window and uses it during the exit, so AppKit must not release it.
+        window.isReleasedWhenClosed = false
         window.title = "Loose Threads"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
@@ -54,10 +60,94 @@ final class GameWindow: NSWindow {
         if UserDefaults.standard.bool(forKey: "fullScreen") { window.toggleFullScreen(nil) }
         NSApp.activate(ignoringOtherApps: true)
         watchKeyboard()
+        #if SNAPSHOTS
+        testExit()
+        #endif
     }
+
+    #if SNAPSHOTS
+    /// The option "--exit close" starts a match and closes the window. The option "--exit quit" quits as Command-Q does.
+    private func testExit() {
+        guard let flag = CommandLine.arguments.firstIndex(of: "--exit"), flag + 1 < CommandLine.arguments.count else { return }
+        let closes = CommandLine.arguments[flag + 1] == "close"
+        let space = Key(code: 49, label: "Space")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in
+            for _ in 0 ..< 2 { _ = session.keyDown(space, repeats: false); session.keyUp(space.code) }
+            print("match runs:", session.phase == .playing, "full screen:", window.styleMask.contains(.fullScreen))
+            fflush(stdout)
+        }
+        // The exit starts from an event, as it does for a player. The main queue must stay free for the full-screen change.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [self] in
+            @MainActor func post(_ type: NSEvent.EventType, at point: NSPoint) {
+                NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                   windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!, atStart: false)
+            }
+            if closes, let button = window.standardWindowButton(.closeButton), !window.styleMask.contains(.fullScreen) {
+                let center = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+                post(.leftMouseDown, at: center)
+                post(.leftMouseUp, at: center)
+            } else {
+                // Command-W closes the window and Command-Q quits.
+                NSApp.postEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: window.windowNumber, context: nil, characters: closes ? "w" : "q",
+                                                 charactersIgnoringModifiers: closes ? "w" : "q", isARepeat: false, keyCode: closes ? 13 : 12)!, atStart: false)
+            }
+        }
+    }
+    #endif
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func windowDidResignKey(_ notification: Notification) { session.windowLostFocus() }
+
+    /// A window that nobody can see needs no frames.
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        if !quits { cloth.isPaused = !window.occlusionState.contains(.visible) }
+    }
+
+    // MARK: Exit
+
+    /// A full-screen window has its own space. If the app stops while that space exists, macOS must remove the space
+    /// of a program that is gone, and the display stops for some seconds. So the window leaves full screen first.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let window, let cloth else { return .terminateNow }
+        if quits { return .terminateLater }
+        // macOS waits for frames while the window changes to full screen, so the drawing stops after that change.
+        cloth.isPaused = !enters
+        session.shutDown()
+        guard enters || window.styleMask.contains(.fullScreen) else { return .terminateNow }
+        quits = true
+        if !enters { window.toggleFullScreen(nil) }
+        // The app quits after 3 seconds also if macOS does not finish the change.
+        let limit = Timer(timeInterval: 3, repeats: false) { _ in
+            MainActor.assumeIsolated { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        RunLoop.main.add(limit, forMode: .common)
+        RunLoop.main.add(limit, forMode: .modalPanel)
+        return .terminateLater
+    }
+
+    func windowWillEnterFullScreen(_ notification: Notification) { enters = true }
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        enters = false
+        if quits {
+            cloth.isPaused = true
+            window.toggleFullScreen(nil)
+        }
+    }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+        enters = false
+        if quits { NSApp.reply(toApplicationShouldTerminate: true) }
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) { if quits { NSApp.reply(toApplicationShouldTerminate: true) } }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { if quits { NSApp.reply(toApplicationShouldTerminate: true) } }
+
+    /// The close button of the window uses the same exit.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard enters || sender.styleMask.contains(.fullScreen) else { return true }
+        NSApp.terminate(nil)
+        return false
+    }
 
     private func watchKeyboard() {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { [weak self] event in

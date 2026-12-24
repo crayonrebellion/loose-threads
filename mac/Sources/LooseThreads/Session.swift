@@ -181,6 +181,12 @@ struct Capture: Equatable { var seat: Int; var left: Bool }
 
     func pause() { if phase == .playing { phase = .paused; sound.intensity = 0.35 } }
 
+    /// The app quits: the match stops and the audio stops.
+    func shutDown() {
+        pause()
+        sound.shutDown()
+    }
+
     func windowLostFocus() {
         pressed.removeAll()
         pause()

@@ -39,6 +39,7 @@ final class Sound {
 
     private var song: AVAudioPCMBuffer?
     private var songPlays = false
+    private var quits = false
     /// The track that is in `song`, or that the background queue makes now.
     private var loadedTrack: Track?
 
@@ -71,7 +72,14 @@ final class Sound {
         p.play()
     }
 
+    /// Stops the audio before the app quits.
+    func shutDown() {
+        quits = true
+        engine.stop()
+    }
+
     private func restart() {
+        if quits { return }
         songPlays = false
         do { try engine.start() } catch { NSLog("Audio did not start: \(error.localizedDescription)") }
         updateMusic()

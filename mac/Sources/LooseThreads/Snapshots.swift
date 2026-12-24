@@ -129,6 +129,14 @@ import SwiftUI
         check("old settings stay valid", (try? JSONDecoder().decode(Seat.self, from: Data(old.utf8))) != nil)
     }
 
+    /// Prints the GPU time of a frame on a 5K display. A 60 Hz display gives 16.7 ms for all programs together.
+    static func measureGraphics(_ session: Session, _ renderer: Renderer, _ texture: MTLTexture) {
+        var times = (0 ..< 90).map { _ in renderer.drawFrame(into: texture, backing: 2, dt: 1.0 / 60) * 1000 }
+        times.sort()
+        print(String(format: "GPU time at %d x %d: median %.2f ms, 95%% %.2f ms, %d segments, dark %@", texture.width, texture.height,
+                     times[45], times[85], session.round.segments.count, session.round.lampOutRemaining > 0 ? "yes" : "no"))
+    }
+
     static func write(to folder: URL) {
         let suite = "local.loosethreads.snapshots"
         UserDefaults.standard.removePersistentDomain(forName: suite)
@@ -219,6 +227,8 @@ import SwiftUI
         save("4-playing-small", small)
         save("4-playing-large", large)
 
+        measureGraphics(session, renderer, makeTexture(CGSize(width: 2560, height: 1440)))
+
         // The bots play until each special scene occurs.
         var busy = false, lamp = false, wrap = false, snap = false
         let start = Date()
@@ -242,6 +252,8 @@ import SwiftUI
                 break
             }
         }
+
+        measureGraphics(session, renderer, makeTexture(CGSize(width: 2560, height: 1440)))
 
         // Measures the cost of one frame late in a round.
         let texture = makeTexture(large)

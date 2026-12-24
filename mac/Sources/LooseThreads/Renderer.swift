@@ -68,9 +68,10 @@ final class Renderer: NSObject, MTKViewDelegate {
         lastTime = now
         MainActor.assumeIsolated { session.advance(dt) }
 
+        // This function runs on the main thread, so it must not wait for a slow GPU. It skips the frame.
+        guard inFlight.wait(timeout: .now()) == .success else { return }
         guard let descriptor = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
-              let commands = queue.makeCommandBuffer() else { return }
-        inFlight.wait()
+              let commands = queue.makeCommandBuffer() else { inFlight.signal(); return }
         commands.addCompletedHandler { [inFlight] _ in inFlight.signal() }
         MainActor.assumeIsolated {
             let backing = view.drawableSize.width / max(view.bounds.width, 1)
@@ -80,8 +81,9 @@ final class Renderer: NSObject, MTKViewDelegate {
         commands.commit()
     }
 
-    /// Draws one frame into a texture. The snapshot tool uses it.
-    @MainActor func drawFrame(into texture: MTLTexture, backing: CGFloat, dt: Float) {
+    /// Draws one frame into a texture. The snapshot tool uses it. The result is the time that the GPU used, in seconds.
+    @discardableResult
+    @MainActor func drawFrame(into texture: MTLTexture, backing: CGFloat, dt: Float) -> Double {
         let descriptor = MTLRenderPassDescriptor()
         descriptor.colorAttachments[0].texture = texture
         descriptor.colorAttachments[0].loadAction = .clear
@@ -90,6 +92,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         encode(commands, descriptor, size: CGSize(width: texture.width, height: texture.height), backing: backing, dt)
         commands.commit()
         commands.waitUntilCompleted()
+        return commands.gpuEndTime - commands.gpuStartTime
     }
 
     @MainActor private func encode(_ commands: MTLCommandBuffer, _ descriptor: MTLRenderPassDescriptor,
