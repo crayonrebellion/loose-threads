@@ -138,6 +138,10 @@ MainActor.assumeIsolated {
         Snapshots.write(to: URL(fileURLWithPath: CommandLine.arguments[flag + 1]))
         exit(0)
     }
+    if let flag = CommandLine.arguments.firstIndex(of: "--export-audio"), flag + 1 < CommandLine.arguments.count {
+        Snapshots.exportAudio(to: URL(fileURLWithPath: CommandLine.arguments[flag + 1]))
+        exit(0)
+    }
     #endif
     let app = NSApplication.shared
     let delegate = AppDelegate()

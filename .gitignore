@@ -19,3 +19,9 @@ xcuserdata/
 
 # macOS
 .DS_Store
+
+# Web version
+node_modules/
+web/dist/
+.wrangler/
+.dev.vars

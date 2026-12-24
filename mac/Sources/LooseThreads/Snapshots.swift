@@ -9,6 +9,30 @@ import SwiftUI
 /// Usage: LooseThreads --snapshots <folder>
 /// The files with the prefix "store-" have the size that App Store Connect needs: 2880 x 1800 pixels.
 @MainActor enum Snapshots {
+    /// Writes each sound and song as a 16-bit WAV file. The web version uses these files.
+    /// A song gets 0.25 s of its own end before it and 0.25 s of its own start after it.
+    /// An encoder adds silence at the ends of a file, and the extra parts keep that silence out of the loop.
+    static func exportAudio(to folder: URL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for e in Sound.Effect.allCases { write(Synth.effect(e), to: folder.appendingPathComponent("\(e).wav")) }
+        for t in Track.allCases {
+            let song = t.render(), extra = Int(Synth.rate / 4)
+            write(Array(song.suffix(extra)) + song + Array(song.prefix(extra)), to: folder.appendingPathComponent("song-\(t.rawValue).wav"))
+            print("\(t.rawValue) \(song.count) samples, \(Double(song.count) / Synth.rate) s")
+        }
+    }
+
+    private static func write(_ samples: [Float], to url: URL) {
+        var data = Data()
+        func add<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        let rate = UInt32(Synth.rate), size = UInt32(samples.count * 2)
+        data.append(contentsOf: "RIFF".utf8); add(size + 36); data.append(contentsOf: "WAVEfmt ".utf8)
+        add(UInt32(16)); add(UInt16(1)); add(UInt16(1)); add(rate); add(rate * 2); add(UInt16(2)); add(UInt16(16))
+        data.append(contentsOf: "data".utf8); add(size)
+        for x in samples { add(Int16(max(-1, min(1, x)) * 32767)) }
+        try! data.write(to: url)
+    }
+
     /// Prints the peak and the average level of each sound. A peak above 1 causes distortion.
     private static func checkSounds() {
         var sounds = Sound.Effect.allCases.map { ("\($0)", Synth.effect($0)) }

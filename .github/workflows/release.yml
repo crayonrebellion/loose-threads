@@ -3,9 +3,9 @@ name: Build, Notarize & Release
 # This workflow has the same design as the release workflow of Screen Snipe.
 #
 #  * check-tag      runs first. On a tag, it makes sure that the tag has the same
-#                   version as MARKETING_VERSION in project.yml.
+#                   version as MARKETING_VERSION in mac/project.yml.
 #
-#  * notarized-app  runs on every push to main, on tags, and on manual dispatch.
+#  * notarized-app  runs on each Mac change on main, on tags, and on manual dispatch.
 #                   It makes a notarized .app, as a .zip and as a .dmg. On a tag,
 #                   it also attaches both files to the GitHub Release.
 #
@@ -13,11 +13,13 @@ name: Build, Notarize & Release
 #                   signed .pkg to App Store Connect. You then submit the build
 #                   for review by hand.
 #
-# developer/RELEASE.md explains the secrets and how to set them.
+# mac/developer/RELEASE.md explains the secrets and how to set them.
 
 on:
   push:
     branches: [main]
+    # A change of only the web version does not need a new Mac build. Tags ignore this filter.
+    paths: ['mac/**', '.github/workflows/release.yml']
     tags: ['v*.*.*']
   workflow_dispatch:
 
@@ -32,6 +34,10 @@ env:
   TEAM_ID: ${{ vars.TEAM_ID }}
   BUNDLE_ID: us.vucetic.loosethreads
   PRODUCT_NAME: Loose Threads
+
+defaults:
+  run:
+    working-directory: mac
 
 jobs:
   check-tag:
@@ -55,6 +61,8 @@ jobs:
   notarized-app:
     name: Notarized .app (artifact)
     needs: check-tag
+    # A push to main skips this job until the variable TEAM_ID exists. A tag or a manual start always runs it.
+    if: github.event_name != 'push' || github.ref_type == 'tag' || vars.TEAM_ID != ''
     runs-on: macos-15
     timeout-minutes: 40
 
