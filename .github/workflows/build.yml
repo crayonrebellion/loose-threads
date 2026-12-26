@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 jobs:
-  desktop:
+  test:
     name: Build and test (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
@@ -29,7 +29,6 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: desktop
 
     steps:
       - name: Checkout
@@ -51,8 +50,6 @@ jobs:
 
       - name: Use the saved libraries
         uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: desktop
 
       - name: Check the code
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -87,9 +84,6 @@ jobs:
     name: Build the app (macOS)
     runs-on: macos-15
     timeout-minutes: 40
-    defaults:
-      run:
-        working-directory: desktop
 
     steps:
       - name: Checkout
@@ -109,8 +103,6 @@ jobs:
 
       - name: Use the saved libraries
         uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: desktop
 
       - name: Generate Xcode project
         run: ./scripts/project.sh

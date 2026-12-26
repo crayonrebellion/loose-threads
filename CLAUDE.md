@@ -19,13 +19,12 @@ This repo belongs to the GitHub account `vucetica`. Do not use a different accou
 
 | Path | Content |
 | --- | --- |
-| `desktop/` | The game, its tests, its release scripts, and its changelog |
 | `docs/` | The web site with the support page and the privacy policy. GitHub Pages needs this folder at the top. |
 | `scripts/` | Scripts for the complete repo |
 
 ## Build and test
 
-Run these commands in `desktop/`:
+Run these commands in the root folder of the repo:
 
 ```bash
 cargo run --release                 # play
@@ -45,7 +44,7 @@ python3 packaging/licenses.py       # make the list of licenses again after a ch
 
 ## Versions
 
-- `version` in `desktop/Cargo.toml` is the version that players see. It has the form `X.Y.Z`.
+- `version` in `Cargo.toml` is the version that players see. It has the form `X.Y.Z`.
 - A release with new features increases the minor number: `1.0.0` to `1.1.0`.
 - A release with only corrections increases the patch number: `1.1.0` to `1.1.1`.
 - CI sets the build number from the run number of the workflow. Do not change `CURRENT_PROJECT_VERSION`.
@@ -55,8 +54,8 @@ python3 packaging/licenses.py       # make the list of licenses again after a ch
 All changes go to `main` through a pull request. A tag of the form `vX.Y.Z` on `main` starts a release.
 
 1. Make a branch with the name `release/X.Y.Z`.
-2. Change `version` in `desktop/Cargo.toml`, and run `cargo check` to update `Cargo.lock`.
-3. In `desktop/CHANGELOG.md`, move the `[Unreleased]` entries to `[X.Y.Z] - YYYY-MM-DD`. Update the links at the end of the file.
+2. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`.
+3. In `CHANGELOG.md`, move the `[Unreleased]` entries to `[X.Y.Z] - YYYY-MM-DD`. Update the links at the end of the file.
 4. Open a pull request. Wait until the `Build` workflow is green, and then merge it.
 5. Put the tag on the merge commit:
 
@@ -74,18 +73,16 @@ Push a tag only when the user asks for a release. Do not move or use a tag again
 | Workflow | Start | Result |
 | --- | --- | --- |
 | `build.yml` | Pull request, push to `main` | Tests and builds on macOS, Windows, and Linux |
-| `release.yml`, job `windows-linux` | Desktop change on `main`, tag, manual start | `.zip` for Windows and `.tar.gz` for Linux, without a signature |
-| `release.yml`, job `notarized-app` | Desktop change on `main`, tag, manual start | Notarized `.dmg` and `.zip` for macOS |
+| `release.yml`, job `windows-linux` | Change of the game on `main`, tag, manual start | `.zip` for Windows and `.tar.gz` for Linux, without a signature |
+| `release.yml`, job `notarized-app` | Change of the game on `main`, tag, manual start | Notarized `.dmg` and `.zip` for macOS |
 | `release.yml`, job `github-release` | Tag | GitHub Release with all files |
 | `release.yml`, job `app-store` | Tag, manual start | Signed `.pkg` in App Store Connect |
 
-`desktop/developer/RELEASE.md` explains the certificates and secrets. `desktop/developer/app-store/` contains the store text and the store steps.
+`developer/RELEASE.md` explains the certificates and secrets. `developer/app-store/` contains the store text and the store steps.
 
-Do not write a secret, a `.p8` file, or a `.p12` file to the repo. The user runs `desktop/scripts/set-secrets.sh` to store the secrets.
+Do not write a secret, a `.p8` file, or a `.p12` file to the repo. The user runs `scripts/set-secrets.sh` to store the secrets.
 
 ## Structure of the code
-
-These paths are in `desktop/`.
 
 | Path | Content |
 | --- | --- |
@@ -108,7 +105,7 @@ These paths are in `desktop/`.
 
 - The Mac app runs in the App Sandbox with no other rights. It uses no network, and it writes only its settings in its own container. A new right needs a reason in the review notes.
 - The App Store refuses private functions of macOS. `scripts/check-app.sh` looks for them.
-- `desktop/macos/PrivacyInfo.xcprivacy` declares the file dates and the system clock. Update it if the app uses a different API that Apple lists.
-- Keep the Game Mode keys and the category `arcade-games` in `desktop/macos/Info.plist`.
+- `macos/PrivacyInfo.xcprivacy` declares the file dates and the system clock. Update it if the app uses a different API that Apple lists.
+- Keep the Game Mode keys and the category `arcade-games` in `macos/Info.plist`.
 - Each new library needs a license that permits use in a closed program. `packaging/licenses.py` stops at an unknown license.
 - Write comments and documents in short, plain sentences. Do not use em dashes.

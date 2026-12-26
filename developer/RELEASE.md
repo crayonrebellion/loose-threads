@@ -49,7 +49,7 @@ Apple lets you download a key only one time. If you do not have the file, make a
 ## 5. Store the secrets
 
 ```bash
-./desktop/scripts/set-secrets.sh
+./scripts/set-secrets.sh
 ```
 
 The script asks for each file and password. It checks each value before it stores it. It uses the account `vucetica`. Delete the `.p12` files after that.

@@ -1,8 +1,13 @@
 **/target
 **/build
 **/.DS_Store
+.git
+.github
 packaging/out
+docs
 distribution
 developer
 macos
+mac
+desktop
 LooseThreads.xcodeproj
