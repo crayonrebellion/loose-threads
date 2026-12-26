@@ -17,13 +17,13 @@ name: Build, Notarize & Release
 #                    signed .pkg to App Store Connect. You then submit the build
 #                    for review by hand.
 #
-# developer/RELEASE.md explains the secrets and how to set them.
+# packaging/RELEASE.md explains the secrets and how to set them.
 
 on:
   push:
     branches: [main]
     # A change of only the documents does not need a new build. Tags ignore this filter.
-    paths-ignore: ['docs/**', '**.md']
+    paths-ignore: ['docs/**', 'store/**', '**.md']
     tags: ['v*.*.*']
   workflow_dispatch:
 
@@ -125,7 +125,7 @@ jobs:
           brew install xcodegen
 
       - name: Generate Xcode project
-        run: ./scripts/project.sh
+        run: ./packaging/macos/project.sh
 
       - name: Import Developer ID certificate
         env:
@@ -152,7 +152,7 @@ jobs:
           set -euo pipefail
           # The build number is the run number, so each release has a higher number.
           xcodebuild archive \
-            -project LooseThreads.xcodeproj \
+            -project packaging/macos/LooseThreads.xcodeproj \
             -scheme LooseThreads \
             -configuration Release \
             -destination 'generic/platform=macOS' \
@@ -188,7 +188,7 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-devid.plist" \
             -exportPath "$RUNNER_TEMP/devid-export"
           ls -la "$RUNNER_TEMP/devid-export"
-          ./scripts/check-app.sh "$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app" "arm64 x86_64"
+          ./packaging/macos/check-app.sh "$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app" "arm64 x86_64"
 
       - name: Notarize & staple
         env:
@@ -237,7 +237,7 @@ jobs:
           APP="$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app"
           DMG="$RUNNER_TEMP/LooseThreads.dmg"
 
-          VOLUME_NAME="$PRODUCT_NAME" ./scripts/make-dmg.sh "$APP" "$DMG"
+          VOLUME_NAME="$PRODUCT_NAME" ./packaging/macos/dmg/make-dmg.sh "$APP" "$DMG"
 
           codesign --sign "Developer ID Application" --timestamp "$DMG"
 
@@ -310,7 +310,7 @@ jobs:
           brew install xcodegen
 
       - name: Generate Xcode project
-        run: ./scripts/project.sh
+        run: ./packaging/macos/project.sh
 
       - name: Import signing certificates
         env:
@@ -368,7 +368,7 @@ jobs:
           set -euo pipefail
           # The build number is the run number, so each release has a higher number.
           xcodebuild archive \
-            -project LooseThreads.xcodeproj \
+            -project packaging/macos/LooseThreads.xcodeproj \
             -scheme LooseThreads \
             -configuration Release \
             -destination 'generic/platform=macOS' \
@@ -389,7 +389,7 @@ jobs:
           APP="$RUNNER_TEMP/LooseThreads.xcarchive/Products/Applications/${PRODUCT_NAME}.app"
           test -d "$APP"
           test -f "$APP/Contents/embedded.provisionprofile"
-          ./scripts/check-app.sh "$APP" "arm64 x86_64"
+          ./packaging/macos/check-app.sh "$APP" "arm64 x86_64"
           codesign -d --entitlements - --xml "$APP" | plutil -p - | grep -q '"com.apple.security.app-sandbox" => \(1\|true\)'
 
           INSTALLER_IDENTITY=$(security find-identity -v "$RUNNER_TEMP/build.keychain-db" \

@@ -1,13 +1,10 @@
-**/target
-**/build
+# The container needs only the code and the packaging files.
+*
+!.cargo
+!Cargo.toml
+!Cargo.lock
+!crates
+!packaging
 **/.DS_Store
-.git
-.github
 packaging/out
-docs
-distribution
-developer
-macos
-mac
-desktop
-LooseThreads.xcodeproj
+packaging/macos

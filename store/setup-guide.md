@@ -1,6 +1,6 @@
 # App Store steps
 
-Complete `developer/RELEASE.md` first.
+Complete `packaging/RELEASE.md` first.
 
 ## 1. Publish the web pages
 
@@ -28,7 +28,7 @@ App Store Connect shows immediately if a different developer has the name. In th
 ## 3. Fill in the store page
 
 1. Copy the text from `metadata.md`.
-2. Upload the images from `distribution/screenshots/`.
+2. Upload the images from `store/screenshots/`.
 3. Set the price to free, or select a price.
 4. Answer the age rating questions. The game contains no violence, no gambling, and no web access.
 5. In **App Privacy**, select **Data Not Collected**.

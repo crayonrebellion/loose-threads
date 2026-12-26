@@ -1,7 +1,8 @@
 #!/bin/zsh
 # Xcode runs this script. It compiles the program for each processor type in ARCHS and puts it into the app bundle.
 set -euo pipefail
-cd "$SRCROOT"
+# The Xcode project is in packaging/macos, and Cargo.toml is two folders above it.
+cd "$SRCROOT/../.."
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 # Xcode sets SDKROOT and other variables that change the build of Cargo's own tools.
 unset SDKROOT CC CXX LD CFLAGS CPPFLAGS LDFLAGS

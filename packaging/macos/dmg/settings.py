@@ -1,5 +1,5 @@
-# The dmgbuild settings for the disk image. scripts/make-dmg.sh passes app_path and assets_dir.
-# The icon positions must agree with the art in scripts/dmg-background.swift.
+# The dmgbuild settings for the disk image. make-dmg.sh passes app_path and assets_dir.
+# The icon positions must agree with the art in background.swift.
 import os.path
 
 app_path = defines["app_path"]

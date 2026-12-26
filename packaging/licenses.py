@@ -33,7 +33,7 @@ groups, problems = {}, []
 def add(name, text):
     groups.setdefault(re.sub(r"\s+", " ", text).strip(), [text.strip(), []])[1].append(name)
 
-fonts = here.parent / "app/fonts"
+fonts = here.parent / "crates/app/fonts"
 for file in sorted(fonts.glob("*LICENSE*")):
     add("Font: " + ("Rokkitt" if "okkitt" in file.name else "Nunito Sans"), file.read_text())
 for p in sorted(packages.values(), key=lambda p: (p["name"], p["version"])):

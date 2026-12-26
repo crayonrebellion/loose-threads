@@ -17,7 +17,7 @@ On Linux, install the package `libasound2-dev` (Debian, Ubuntu) or `alsa-lib-dev
 On a Mac, this command makes a complete app with an icon and the App Sandbox. It needs Xcode 16 or later and XcodeGen (`brew install xcodegen`).
 
 ```bash
-./build.sh run
+./packaging/macos/build-app.sh run
 ```
 
 The app is in `build/Loose Threads.app`.
@@ -85,12 +85,13 @@ xcrun gamepolicyctl game-mode status
 
 | Path | Content |
 | --- | --- |
-| `crates/rules` | Rules, collisions, buttons, scores, and bots |
+| `crates/app` | The window, the graphics, the menus, and the settings |
 | `crates/audio` | The sound effects and the songs, which the game calculates |
-| `app` | The window, the graphics, the menus, and the settings |
-| `macos` | Info.plist, sandbox rights, privacy manifest, and icon |
-| `packaging` | The archives for Windows and Linux, and the list of licenses |
-| `project.yml` | The definition of the Xcode project, which only makes the bundle of the Mac app |
+| `crates/rules` | Rules, collisions, buttons, scores, and bots |
+| `packaging` | The files and scripts that make the programs for each system, and the list of licenses |
+| `store` | The text, the images, and the steps for the App Store |
+| `scripts` | Scripts for the version, the Git account, and the release secrets |
+| `docs` | The public web site |
 
 ## Tests
 
@@ -113,7 +114,7 @@ cargo run --release -p loose-threads --example exit -- quit --full-screen
 This command runs all tests on Linux in a container. The images are in `packaging/out/tests`.
 
 ```bash
-./packaging/build.sh tests
+./packaging/container.sh tests
 ```
 
 ## Programs for Windows and Linux
@@ -121,7 +122,7 @@ This command runs all tests on Linux in a container. The images are in `packagin
 The release workflow makes these programs on GitHub. To make them on this computer, start Docker and run this command. It writes the archives to `~/Downloads`.
 
 ```bash
-./packaging/build.sh
+./packaging/container.sh
 ```
 
 ## Libraries
@@ -134,4 +135,4 @@ python3 packaging/licenses.py
 
 ## Releases
 
-[CLAUDE.md](CLAUDE.md) explains versions and tags. [developer/RELEASE.md](developer/RELEASE.md) explains certificates and secrets.
+[CLAUDE.md](CLAUDE.md) explains versions and tags. [packaging/RELEASE.md](packaging/RELEASE.md) explains certificates and secrets.

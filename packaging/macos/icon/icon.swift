@@ -1,4 +1,4 @@
-// Draws the app icon. Usage: swift make-icon.swift <output.png>
+// Draws the app icon. Usage: swift icon.swift <output.png>
 import AppKit
 
 let side: CGFloat = 1024

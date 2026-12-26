@@ -105,13 +105,13 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Generate Xcode project
-        run: ./scripts/project.sh
+        run: ./packaging/macos/project.sh
 
       - name: Build the app
         run: |
           set -o pipefail
           xcodebuild \
-            -project LooseThreads.xcodeproj \
+            -project packaging/macos/LooseThreads.xcodeproj \
             -scheme LooseThreads \
             -destination 'generic/platform=macOS' \
             -configuration Release \
@@ -122,4 +122,4 @@ jobs:
             build
 
       - name: Check the app
-        run: ./scripts/check-app.sh "build/DerivedData/Build/Products/Release/Loose Threads.app" "arm64 x86_64"
+        run: ./packaging/macos/check-app.sh "build/DerivedData/Build/Products/Release/Loose Threads.app" "arm64 x86_64"
