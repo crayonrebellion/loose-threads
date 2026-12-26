@@ -43,13 +43,81 @@ jobs:
       - name: Build
         run: npm run build
 
-  build:
-    name: Build and test (macOS)
-    runs-on: macos-15
-    timeout-minutes: 20
+  desktop:
+    name: Build and test (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, runner: macos-15 }
+          - { name: Windows, runner: windows-latest }
+          - { name: Linux, runner: ubuntu-latest }
     defaults:
       run:
-        working-directory: mac
+        shell: bash
+        working-directory: desktop
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install the libraries for sound, graphics, and windows
+        if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev mesa-vulkan-drivers \
+            xvfb xauth openbox xdotool imagemagick libxcursor1 libxi6 libxrandr2 libx11-xcb1 libxkbcommon-x11-0
+
+      - name: Install Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup component add clippy
+          cargo --version
+
+      - name: Use the saved libraries
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+
+      - name: Check the code
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Test the rules, the sounds, and the game
+        run: cargo test --locked --workspace
+
+      # Linux and Windows use a graphics device in software. A runner for macOS has a graphics device.
+      - name: Test the menus and write the images
+        run: cargo run --locked -p loose-threads --example snapshots -- "$RUNNER_TEMP/images"
+
+      - name: Start the game in a window
+        if: matrix.name == 'Linux'
+        run: |
+          cargo build --locked -p loose-threads
+          xvfb-run -s "-screen 0 1600x1000x24" bash packaging/linux/window-test.sh target/debug/loose-threads "$RUNNER_TEMP/images"
+
+      - name: Compare the licenses with the libraries
+        if: matrix.name == 'Linux'
+        run: python3 packaging/licenses.py --check
+
+      - name: Keep the images
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: images-${{ matrix.name }}
+          path: ${{ runner.temp }}/images
+          if-no-files-found: ignore
+          retention-days: 7
+
+  mac-app:
+    name: Build the app (macOS)
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop
 
     steps:
       - name: Checkout
@@ -60,19 +128,20 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - name: Show toolchain versions
+      - name: Install Rust and XcodeGen
         run: |
-          sw_vers
-          xcodebuild -version
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          brew install xcodegen
 
-      - name: Test the rules
-        run: swift test --parallel -Xswiftc -O
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Use the saved libraries
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: ./scripts/project.sh
 
       - name: Build the app
         run: |
@@ -80,9 +149,13 @@ jobs:
           xcodebuild \
             -project LooseThreads.xcodeproj \
             -scheme LooseThreads \
-            -destination 'platform=macOS' \
+            -destination 'generic/platform=macOS' \
             -configuration Release \
+            -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Check the app
+        run: ./scripts/check-app.sh "build/DerivedData/Build/Products/Release/Loose Threads.app" "arm64 x86_64"

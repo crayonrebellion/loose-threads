@@ -1,4 +1,4 @@
-/** The sewing buttons that a needle can collect in Fancy mode. The Mac version has the same table in Notion.swift. */
+/** The sewing buttons that a needle can collect in Fancy mode. The desktop version has the same table in notion.rs. */
 
 /** Who feels the effect of a button. */
 export type Audience = "me" | "rivals" | "everyone";

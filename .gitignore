@@ -25,3 +25,7 @@ node_modules/
 web/dist/
 .wrangler/
 .dev.vars
+
+# Rust version
+target/
+desktop/packaging/out/

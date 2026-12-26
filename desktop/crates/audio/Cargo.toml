@@ -1,0 +1,11 @@
+[package]
+name = "loose-audio"
+description = "The sounds and the songs of Loose Threads"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+loose-rules.workspace = true
+cpal = "0.18"

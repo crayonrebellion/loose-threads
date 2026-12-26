@@ -1,25 +1,29 @@
 name: Build, Notarize & Release
 
-# This workflow has the same design as the release workflow of Screen Snipe.
+# The macOS part of this workflow has the same design as the release workflow of Screen Snipe.
 #
-#  * check-tag      runs first. On a tag, it makes sure that the tag has the same
-#                   version as MARKETING_VERSION in mac/project.yml.
+#  * check-tag       runs first. On a tag, it makes sure that the tag has the same
+#                    version as desktop/Cargo.toml.
 #
-#  * notarized-app  runs on each Mac change on main, on tags, and on manual dispatch.
-#                   It makes a notarized .app, as a .zip and as a .dmg. On a tag,
-#                   it also attaches both files to the GitHub Release.
+#  * windows-linux   makes the archives for Windows and Linux. They have no signature.
 #
-#  * app-store      runs only on a vX.Y.Z tag or on manual dispatch. It uploads a
-#                   signed .pkg to App Store Connect. You then submit the build
-#                   for review by hand.
+#  * notarized-app   runs on each desktop change on main, on tags, and on manual
+#                    dispatch. It makes a notarized .app, as a .zip and as a .dmg.
 #
-# mac/developer/RELEASE.md explains the secrets and how to set them.
+#  * github-release  runs only on a tag. It attaches the files of the two jobs
+#                    above to the GitHub Release.
+#
+#  * app-store       runs only on a vX.Y.Z tag or on manual dispatch. It uploads a
+#                    signed .pkg to App Store Connect. You then submit the build
+#                    for review by hand.
+#
+# desktop/developer/RELEASE.md explains the secrets and how to set them.
 
 on:
   push:
     branches: [main]
-    # A change of only the web version does not need a new Mac build. Tags ignore this filter.
-    paths: ['mac/**', '.github/workflows/release.yml']
+    # A change of only the web version does not need a new desktop build. Tags ignore this filter.
+    paths: ['desktop/**', '.github/workflows/release.yml']
     tags: ['v*.*.*']
   workflow_dispatch:
 
@@ -28,7 +32,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write  # needed to create/update GitHub Releases on tags
+  contents: read
 
 env:
   TEAM_ID: ${{ vars.TEAM_ID }}
@@ -37,7 +41,7 @@ env:
 
 defaults:
   run:
-    working-directory: mac
+    working-directory: desktop
 
 jobs:
   check-tag:
@@ -48,15 +52,58 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Compare the tag with project.yml
+      - name: Compare the tag with Cargo.toml
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           set -euo pipefail
-          VERSION=$(sed -nE 's/^ *MARKETING_VERSION: *"([^"]+)".*/\1/p' project.yml)
+          VERSION=$(./scripts/version.sh)
           if [[ "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but project.yml has the version $VERSION."
+            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has the version $VERSION."
             exit 1
           fi
+
+  windows-linux:
+    name: Archive (${{ matrix.system }})
+    needs: check-tag
+    runs-on: ${{ matrix.runner }}
+    # An older Linux system makes a program that runs on more computers.
+    container: ${{ matrix.container }}
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        include:
+          - { system: linux, runner: ubuntu-latest, container: 'rust:1-bookworm', program: loose-threads }
+          - { system: windows, runner: windows-latest, container: '', program: loose-threads.exe }
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install the sound library
+        if: matrix.system == 'linux'
+        run: apt-get update && apt-get install -y --no-install-recommends libasound2-dev
+
+      - name: Install Rust
+        if: matrix.system == 'windows'
+        run: rustup update stable --no-self-update && rustup default stable
+
+      - name: Build
+        run: cargo build --locked --release -p loose-threads --bin loose-threads
+
+      - name: Pack
+        run: ./packaging/pack.sh ${{ matrix.system }} "target/release/${{ matrix.program }}" out
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: LooseThreads-${{ matrix.system }}
+          path: desktop/out/LooseThreads-*
+          if-no-files-found: error
+          retention-days: 30
 
   notarized-app:
     name: Notarized .app (artifact)
@@ -75,11 +122,15 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install Rust and XcodeGen
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          brew install xcodegen
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: ./scripts/project.sh
 
       - name: Import Developer ID certificate
         env:
@@ -142,6 +193,7 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-devid.plist" \
             -exportPath "$RUNNER_TEMP/devid-export"
           ls -la "$RUNNER_TEMP/devid-export"
+          ./scripts/check-app.sh "$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app" "arm64 x86_64"
 
       - name: Notarize & staple
         env:
@@ -206,25 +258,38 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: LooseThreads-${{ github.sha }}
+          name: LooseThreads-macOS
           path: |
             ${{ runner.temp }}/LooseThreads.zip
             ${{ runner.temp }}/LooseThreads.dmg
           if-no-files-found: error
           retention-days: 30
 
-      - name: Attach to GitHub Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            ${{ runner.temp }}/LooseThreads.dmg
-            ${{ runner.temp }}/LooseThreads.zip
-          generate_release_notes: true
-
       - name: Clean up keychain
         if: always()
         run: security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
+
+  github-release:
+    name: GitHub Release
+    needs: [windows-linux, notarized-app]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Get the files
+        uses: actions/download-artifact@v7
+        with:
+          path: ${{ runner.temp }}/files
+          merge-multiple: true
+
+      - name: Attach the files
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ runner.temp }}/files/LooseThreads*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
 
   app-store:
     name: Upload to App Store Connect
@@ -242,11 +307,15 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install Rust and XcodeGen
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          brew install xcodegen
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: ./scripts/project.sh
 
       - name: Import signing certificates
         env:
@@ -325,6 +394,7 @@ jobs:
           APP="$RUNNER_TEMP/LooseThreads.xcarchive/Products/Applications/${PRODUCT_NAME}.app"
           test -d "$APP"
           test -f "$APP/Contents/embedded.provisionprofile"
+          ./scripts/check-app.sh "$APP" "arm64 x86_64"
           codesign -d --entitlements - --xml "$APP" | plutil -p - | grep -q '"com.apple.security.app-sandbox" => \(1\|true\)'
 
           INSTALLER_IDENTITY=$(security find-identity -v "$RUNNER_TEMP/build.keychain-db" \
