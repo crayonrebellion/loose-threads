@@ -1,0 +1,43 @@
+# Makes the programs for Linux and Windows on one computer, and tests the game on Linux.
+# Usage: see build.sh in this folder. The release workflow does not use this file.
+
+FROM rust:1-bookworm AS base
+RUN dpkg --add-architecture amd64 && apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config gcc-x86-64-linux-gnu libc6-dev-amd64-cross gcc-mingw-w64-x86-64 \
+    libasound2-dev libasound2-dev:amd64 mesa-vulkan-drivers xvfb xauth openbox xdotool imagemagick \
+    libx11-6 libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0 xkb-data
+RUN rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-gnu && rustup component add clippy
+ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
+    CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
+    PKG_CONFIG_ALLOW_CROSS=1 \
+    PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu=/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig
+WORKDIR /src
+COPY . .
+# Cargo compares the times of the files with its saved results. New times make sure that it uses the newest code.
+RUN find app crates -type f -exec touch {} +
+
+FROM base AS build-linux
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \
+    cargo build --locked --release -p loose-threads --target x86_64-unknown-linux-gnu && mkdir /out && \
+    cp target/x86_64-unknown-linux-gnu/release/loose-threads /out/
+
+FROM base AS build-windows
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \
+    cargo build --locked --release -p loose-threads --target x86_64-pc-windows-gnu && mkdir /out && \
+    cp target/x86_64-pc-windows-gnu/release/loose-threads.exe "/out/Loose Threads.exe" && \
+    x86_64-w64-mingw32-objdump -p "/out/Loose Threads.exe" | grep "DLL Name" | sort > /out/dlls.txt
+
+# Runs the code checks and the tests, makes the images with a graphics device in software, and starts the game in a real window.
+FROM base AS run-tests
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \
+    mkdir /out && (cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace) 2>&1 | tee /out/tests.txt | grep -E "^error|test result|panicked|FAILED" ; \
+    cargo run --locked -p loose-threads --example snapshots -- /out/images 2>&1 | tee /out/snapshots.txt | grep -vE "Compiling|Finished|Running" ; \
+    cargo build --locked -p loose-threads && xvfb-run -s "-screen 0 1600x1000x24" bash packaging/linux/window-test.sh target/debug/loose-threads /out 2>&1 | tee /out/window.txt ; ls /out
+
+FROM scratch AS linux
+COPY --from=build-linux /out/ /
+FROM scratch AS windows
+COPY --from=build-windows /out/ /
+FROM scratch AS tests
+COPY --from=run-tests /out/ /

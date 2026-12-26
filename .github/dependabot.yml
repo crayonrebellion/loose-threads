@@ -18,3 +18,15 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "web"
+
+  - package-ecosystem: cargo
+    directory: /desktop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # These libraries must have versions that agree with each other.
+      desktop:
+        patterns: ["*"]
+    commit-message:
+      prefix: "desktop"

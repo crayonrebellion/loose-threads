@@ -1,0 +1,10 @@
+[package]
+name = "loose-rules"
+description = "The rules of Loose Threads: needles, threads, buttons, scores, and bots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true

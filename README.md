@@ -7,7 +7,7 @@ The game belongs to the same genre as "Achtung, die Kurve!". The name, the art, 
 | Version | Folder | Players |
 | --- | --- | --- |
 | Browser | [web](web) | Online with a link, without an account. Also on one device. |
-| macOS | [mac](mac) | On one Mac, with one keyboard |
+| macOS, Windows, and Linux | [desktop](desktop) | On one computer, with one keyboard |
 
 ## Start the browser version
 
@@ -23,12 +23,12 @@ npm --prefix web run dev
 
 Then open <http://localhost:8787>. Click **Create a room**, and send the link to your friends. On this local address, only this computer can open the link. [web/DEPLOY.md](web/DEPLOY.md) explains how to put the game online.
 
-## Start the Mac version
+## Start the desktop version
 
-You need Xcode 16 or later and XcodeGen.
+You need [Rust](https://rustup.rs).
 
 ```bash
-./mac/build.sh run
+cargo run --release --manifest-path desktop/Cargo.toml
 ```
 
-[mac/README.md](mac/README.md) explains the rules, the keys, and the build. [CLAUDE.md](CLAUDE.md) explains the structure of the code and the releases.
+[desktop/README.md](desktop/README.md) explains the rules, the keys, and the build. [CLAUDE.md](CLAUDE.md) explains the structure of the code and the releases.
