@@ -218,7 +218,9 @@ jobs:
         run: |
           set -euo pipefail
           APP="$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app"
-          /usr/bin/ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/LooseThreads.zip"
+          VERSION=$(./scripts/version.sh)
+          SHORT=${VERSION%.0}
+          /usr/bin/ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/LooseThreads-$SHORT-macOS.zip"
 
       - name: Install dmgbuild
         run: |
@@ -235,7 +237,8 @@ jobs:
         run: |
           set -euo pipefail
           APP="$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app"
-          DMG="$RUNNER_TEMP/LooseThreads.dmg"
+          VERSION=$(./scripts/version.sh)
+          DMG="$RUNNER_TEMP/LooseThreads-${VERSION%.0}-macOS.dmg"
 
           VOLUME_NAME="$PRODUCT_NAME" ./packaging/macos/dmg/make-dmg.sh "$APP" "$DMG"
 
@@ -255,8 +258,8 @@ jobs:
         with:
           name: LooseThreads-macOS
           path: |
-            ${{ runner.temp }}/LooseThreads.zip
-            ${{ runner.temp }}/LooseThreads.dmg
+            ${{ runner.temp }}/LooseThreads-*-macOS.zip
+            ${{ runner.temp }}/LooseThreads-*-macOS.dmg
           if-no-files-found: error
           retention-days: 30
 
