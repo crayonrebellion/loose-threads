@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Changed
 
 - The game now uses Rust. One program supports macOS, Windows, and Linux.
-- The fonts are Rokkitt and Nunito Sans, as in the browser version.
+- The fonts are Rokkitt and Nunito Sans.
 - The game does not read the settings of the earlier app in Swift.
 
 ### Fixed

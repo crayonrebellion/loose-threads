@@ -1,7 +1,7 @@
 //! The rules of Loose Threads, without a user interface.
 //!
 //! [`Round`] runs one round at 120 steps each second. [`Match`] counts the points. [`Bot`] steers the bots.
-//! [`Notion`] lists the buttons. The browser game has the same rules in `web/src/rules`.
+//! [`Notion`] lists the buttons.
 
 mod bot;
 mod notion;

@@ -22,7 +22,7 @@ name: Build, Notarize & Release
 on:
   push:
     branches: [main]
-    # A change of only the web version does not need a new desktop build. Tags ignore this filter.
+    # A change of only the documents does not need a new build. Tags ignore this filter.
     paths: ['desktop/**', '.github/workflows/release.yml']
     tags: ['v*.*.*']
   workflow_dispatch:

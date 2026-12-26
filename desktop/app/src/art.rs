@@ -161,7 +161,7 @@ pub fn spool(rgb: Rgb, size: u16) -> ColorImage {
 
 // The icons
 
-/// Original line icons on a grid of 24 x 24. The browser game has the same icons in `web/src/client/icons.ts`.
+/// Original line icons on a grid of 24 x 24.
 fn icon(notion: Notion) -> &'static str {
     use Notion::*;
     match notion {
