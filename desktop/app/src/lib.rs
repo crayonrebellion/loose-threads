@@ -1,4 +1,4 @@
-//! The desktop version of the game for macOS, Windows, and Linux.
+//! The game for macOS, Windows, and Linux.
 
 pub mod art;
 pub mod effects;

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Loose Threads is a game with two versions: a desktop game in Rust (`desktop/`) for macOS, Windows, and Linux, and a browser game in TypeScript (`web/`) with online rooms. Players steer needles that sew threads into denim. The name, the art, the songs, and the code are original. Do not copy names, art, or sounds from a different game. Do not put the name of a different game in store text.
+Loose Threads is a desktop game in Rust for macOS, Windows, and Linux. Up to six players use one computer. Players steer needles that sew threads into denim. The name, the art, the songs, and the code are original. Do not copy names, art, or sounds from a different game. Do not put the name of a different game in store text.
 
 ## GitHub account
 
@@ -19,14 +19,11 @@ This repo belongs to the GitHub account `vucetica`. Do not use a different accou
 
 | Path | Content |
 | --- | --- |
-| `desktop/` | The desktop game, its tests, its release scripts, and its changelog |
-| `web/` | The browser game and the room server |
+| `desktop/` | The game, its tests, its release scripts, and its changelog |
 | `docs/` | The web site with the support page and the privacy policy. GitHub Pages needs this folder at the top. |
 | `scripts/` | Scripts for the complete repo |
 
-The rules are in both versions: `desktop/crates/rules` and `web/src/rules`. When you change a rule, a button, or a bot, change both. The desktop version runs at 120 ticks each second, and the web version runs at 60.
-
-## Desktop version: build and test
+## Build and test
 
 Run these commands in `desktop/`:
 
@@ -46,48 +43,16 @@ python3 packaging/licenses.py       # make the list of licenses again after a ch
 - The Debug app has the ID `us.vucetic.loosethreads.debug`. The release app has the ID `us.vucetic.loosethreads`. Their settings are separate.
 - The macOS display must be on and unlocked for the exit test. Without it, the system gives no pictures.
 
-## Web version: build and test
-
-Run these commands in `web/`:
-
-```bash
-npm ci                    # install the packages
-npm run dev               # build, and start the page and the room server at http://localhost:8787
-npm test                  # test the rules, the rooms, and the prediction with a slow network
-npm run check:server      # play a match on the running server with several connections
-npm run build             # check the types and build the page
-./scripts/export-audio.sh # make the audio files again from the Rust code (needs a Mac)
-```
-
-| Path | Content |
-| --- | --- |
-| `src/rules` | The rules. This code has no connection to the browser or the network. |
-| `src/room` | `room.ts` runs one room: people, seats, bots, scores, and phases. `protocol.ts` defines and encodes the messages. |
-| `src/server/worker.ts` | The Cloudflare Worker. Each room code has one Durable Object, which holds a `Room` in memory. |
-| `src/client/game.ts` | The copy of the round in the browser, with the prediction |
-| `src/client/renderer.ts`, `sound.ts`, `main.ts` | The canvas graphics, the audio, and the menus |
-| `src/client/brand.ts` | The name of the game |
-
-How online play works:
-
-- The server decides everything. A browser sends only inputs, each with the tick when it starts.
-- The server sends a snapshot 30 times each second. The browser moves all needles from the last snapshot to the present time with `advance` from `src/rules/needle.ts`. The controls therefore have no delay. Keep this function free of random values and of state outside the needle.
-- "Play on this device" uses the same `Room` class in the browser, without a server.
-- There are no accounts. A random token in the browser tab gives a player the same seat again after a network error. A bot steers during that time.
-- `parse` in `room.ts` checks each message, because any program can connect. Add a check for each new message. Show names only as text, never as HTML.
-
-`web/DEPLOY.md` explains the deployment.
-
-## Versions of the desktop game
+## Versions
 
 - `version` in `desktop/Cargo.toml` is the version that players see. It has the form `X.Y.Z`.
 - A release with new features increases the minor number: `1.0.0` to `1.1.0`.
 - A release with only corrections increases the patch number: `1.1.0` to `1.1.1`.
 - CI sets the build number from the run number of the workflow. Do not change `CURRENT_PROJECT_VERSION`.
 
-## Release of the desktop game
+## Release
 
-All changes go to `main` through a pull request. A tag of the form `vX.Y.Z` on `main` starts a release. The web version has no tags: each web change on `main` goes online if the deployment is configured.
+All changes go to `main` through a pull request. A tag of the form `vX.Y.Z` on `main` starts a release.
 
 1. Make a branch with the name `release/X.Y.Z`.
 2. Change `version` in `desktop/Cargo.toml`, and run `cargo check` to update `Cargo.lock`.
@@ -108,8 +73,7 @@ Push a tag only when the user asks for a release. Do not move or use a tag again
 
 | Workflow | Start | Result |
 | --- | --- | --- |
-| `build.yml` | Pull request, push to `main` | Tests and builds of both versions on macOS, Windows, and Linux |
-| `web.yml` | Web change on `main`, manual start | The web version is online |
+| `build.yml` | Pull request, push to `main` | Tests and builds on macOS, Windows, and Linux |
 | `release.yml`, job `windows-linux` | Desktop change on `main`, tag, manual start | `.zip` for Windows and `.tar.gz` for Linux, without a signature |
 | `release.yml`, job `notarized-app` | Desktop change on `main`, tag, manual start | Notarized `.dmg` and `.zip` for macOS |
 | `release.yml`, job `github-release` | Tag | GitHub Release with all files |
@@ -119,7 +83,7 @@ Push a tag only when the user asks for a release. Do not move or use a tag again
 
 Do not write a secret, a `.p8` file, or a `.p12` file to the repo. The user runs `desktop/scripts/set-secrets.sh` to store the secrets.
 
-## Structure of the desktop game
+## Structure of the code
 
 These paths are in `desktop/`.
 
