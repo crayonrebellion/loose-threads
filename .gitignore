@@ -22,4 +22,4 @@ xcuserdata/
 
 # Rust
 target/
-desktop/packaging/out/
+packaging/out/

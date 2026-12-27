@@ -49,7 +49,7 @@ Apple lets you download a key only one time. If you do not have the file, make a
 ## 5. Store the secrets
 
 ```bash
-./desktop/scripts/set-secrets.sh
+./scripts/set-secrets.sh
 ```
 
 The script asks for each file and password. It checks each value before it stores it. It uses the account `vucetica`. Delete the `.p12` files after that.
@@ -87,5 +87,5 @@ Make a new certificate before the end date, export it, and run the script again.
 | `Provisioning profile doesn't include signing certificate` | Make the profile again with the present Apple Distribution certificate. |
 | `No suitable application records were found` | Make the app record in App Store Connect first. |
 | `The bundle version must be higher` | Start the workflow again as a new run, so that the build number increases. |
-| `the program imports private functions` | A new version of a library uses a private function of macOS. Look at the end of `app/src/mac.rs` for the solution. |
+| `the program imports private functions` | A new version of a library uses a private function of macOS. Look at the end of `crates/app/src/mac.rs` for the solution. |
 | Notarization has the status `Invalid` | Run `xcrun notarytool log <id>` with the API key to see the reason. |

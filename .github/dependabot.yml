@@ -9,13 +9,13 @@ updates:
       prefix: "ci"
 
   - package-ecosystem: cargo
-    directory: /desktop
+    directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
       # These libraries must have versions that agree with each other.
-      desktop:
+      libraries:
         patterns: ["*"]
     commit-message:
-      prefix: "desktop"
+      prefix: "libs"

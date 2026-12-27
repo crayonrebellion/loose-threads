@@ -1,0 +1,10 @@
+# The container needs only the code and the packaging files.
+*
+!.cargo
+!Cargo.toml
+!Cargo.lock
+!crates
+!packaging
+**/.DS_Store
+packaging/out
+packaging/macos

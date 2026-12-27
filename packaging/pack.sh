@@ -14,7 +14,7 @@ cp "$here/licenses.html" "$folder/Licenses.html"
 if [[ $system == linux ]]; then
     cp "$program" "$folder/loose-threads"
     chmod +x "$folder/loose-threads"
-    cp "$here/../app/assets/icon.png" "$folder/icon.png"
+    cp "$here/../crates/app/assets/icon.png" "$folder/icon.png"
     options=(); tar --version | grep -q bsdtar && options=(--no-xattrs --no-mac-metadata)
     tar ${options[@]+"${options[@]}"} -C "$work" -czf "$output/LooseThreads-Linux.tar.gz" "Loose Threads"
 else

@@ -1,5 +1,5 @@
 # Makes the programs for Linux and Windows on one computer, and tests the game on Linux.
-# Usage: see build.sh in this folder. The release workflow does not use this file.
+# Usage: see container.sh in this folder. The release workflow does not use this file.
 
 FROM rust:1-bookworm AS base
 RUN dpkg --add-architecture amd64 && apt-get update && apt-get install -y --no-install-recommends \
@@ -15,7 +15,7 @@ ENV CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
 WORKDIR /src
 COPY . .
 # Cargo compares the times of the files with its saved results. New times make sure that it uses the newest code.
-RUN find app crates -type f -exec touch {} +
+RUN find crates -type f -exec touch {} +
 
 FROM base AS build-linux
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \

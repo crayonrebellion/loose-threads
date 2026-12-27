@@ -1,4 +1,4 @@
-// Draws the background of the disk image window. Usage: swift dmg-background.swift <folder>
+// Draws the background of the disk image window. Usage: swift background.swift <folder>
 import AppKit
 
 // Finder does not scale the picture. The extra height fills the area behind optional Finder bars.
