@@ -1,12 +1,13 @@
 #!/bin/zsh
-# Builds the app for macOS, signs it with the Developer ID certificate, and writes it to ~/Downloads.
+# Builds the app for macOS, signs it with the Developer ID certificate, and writes it to the folder "dist" of this repository.
 # The variable OUTPUT selects a different folder.
 # With --notarize, Apple also checks the app, and the script writes a zip file for other Macs.
 # This needs the saved sign-in for notarytool with the name "glimmerdeep". All the games use it.
+# On GitHub, the variables ASC_KEY_FILE, ASC_KEY_ID, and ASC_ISSUER_ID replace the saved sign-in.
 set -euo pipefail
 cd "${0:A:h}/../.."
 name="Loose Threads" file=LooseThreads program=loose-threads id=us.vucetic.loosethreads oldest=14.0
-output=${${OUTPUT:-$HOME/Downloads}:A}
+output=${${OUTPUT:-dist}:A}
 [[ $# == 0 || "$*" == --notarize ]] || { echo "usage: packaging/macos/build.sh [--notarize]" >&2; exit 1; }
 version=$(awk -F'"' '/^version/ { print $2; exit }' Cargo.toml)
 short=${version%.0}
@@ -42,7 +43,9 @@ packaging/macos/check-app.sh "$app"
 if [[ "${1:-}" == --notarize ]]; then
     zip="$output/$file-$short-macOS.zip"
     ditto -c -k --keepParent "$app" "$work/app.zip"
-    xcrun notarytool submit "$work/app.zip" --keychain-profile glimmerdeep --wait
+    account=(--keychain-profile glimmerdeep)
+    [[ -n "${ASC_KEY_FILE:-}" ]] && account=(--key "$ASC_KEY_FILE" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+    xcrun notarytool submit "$work/app.zip" $account --wait
     # The command stops here if Apple refused the app.
     xcrun stapler staple "$app"
     spctl --assess --type execute --verbose "$app"

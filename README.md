@@ -14,7 +14,7 @@ cargo run --release
 
 On Linux, install the package `libasound2-dev` (Debian, Ubuntu) or `alsa-lib-devel` (Fedora) first.
 
-On a Mac with Apple silicon, this command makes the signed app with an icon and the App Sandbox. It writes `Loose Threads 1.0.app` to `~/Downloads`.
+On a Mac with Apple silicon, this command makes the signed app with an icon and the App Sandbox. It writes `Loose Threads 1.0.app` to the folder `dist`.
 
 ```bash
 ./packaging/macos/build.sh
@@ -74,7 +74,7 @@ The Mac app declares support for the macOS Game Mode. In full screen, macOS deci
 To open the game in full screen and then see the status, run these commands:
 
 ```bash
-open ~/Downloads/"Loose Threads 1.0.app" --args --full-screen
+open dist/"Loose Threads 1.0.app" --args --full-screen
 ```
 
 ```bash
@@ -119,7 +119,7 @@ This command runs all tests on Linux in a container. The images are in `packagin
 
 ## Programs for Windows and Linux
 
-The release workflow makes these programs on GitHub. To make them on this computer, start Docker and run this command. It writes the archives to `~/Downloads`.
+The release workflow makes these programs on GitHub. To make them on this computer, start Docker and run this command. It writes the archives to the folder `dist`.
 
 ```bash
 ./packaging/build.sh
