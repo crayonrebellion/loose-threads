@@ -82,6 +82,7 @@ Push a tag only when the user asks for a release. Do not move or use a tag again
 | `build.yml` | Pull request, push to `main` | Tests and builds on macOS, Windows, and Linux |
 | `release.yml`, job `windows-linux` | Change of the game on `main`, tag, manual start | `.zip` for Windows and `.tar.gz` for Linux, without a signature |
 | `release.yml`, job `notarized-app` | Change of the game on `main`, tag, manual start | Notarized `.dmg` and `.zip` for macOS |
+| `release.yml`, job `test-app` | The same as `notarized-app`, until the variable `TEAM_ID` exists | `.zip` for macOS without a certificate, only for tests |
 | `release.yml`, job `github-release` | Tag | GitHub Release with all files |
 | `release.yml`, job `app-store` | Tag, manual start | Signed `.pkg` in App Store Connect |
 

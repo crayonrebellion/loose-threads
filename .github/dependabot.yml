@@ -17,5 +17,10 @@ updates:
       # These libraries must have versions that agree with each other.
       libraries:
         patterns: ["*"]
+    ignore:
+      # egui selects the versions of these libraries. Change them together with egui.
+      - dependency-name: "wgpu"
+      - dependency-name: "skrifa"
+      - dependency-name: "vello_cpu"
     commit-message:
       prefix: "libs"
