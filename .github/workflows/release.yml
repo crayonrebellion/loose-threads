@@ -109,6 +109,9 @@ jobs:
         run: rustup update stable --no-self-update && rustup default stable
 
       - name: Build
+        env:
+          # The Windows program contains the C library, so the player does not have to install it.
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --locked --release -p loose-threads --bin loose-threads
 
       - name: Pack

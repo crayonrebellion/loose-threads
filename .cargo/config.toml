@@ -1,3 +1,0 @@
-# The Windows program contains the C library, so the player does not have to install it.
-[target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
