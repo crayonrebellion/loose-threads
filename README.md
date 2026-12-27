@@ -14,13 +14,13 @@ cargo run --release
 
 On Linux, install the package `libasound2-dev` (Debian, Ubuntu) or `alsa-lib-devel` (Fedora) first.
 
-On a Mac, this command makes a complete app with an icon and the App Sandbox. It needs Xcode 16 or later and XcodeGen (`brew install xcodegen`).
+On a Mac with Apple silicon, this command makes the signed app with an icon and the App Sandbox. It writes `Loose Threads 1.0.app` to the folder `dist`.
 
 ```bash
-./packaging/macos/build-app.sh run
+./packaging/macos/build.sh
 ```
 
-The app is in `build/Loose Threads.app`.
+With `--notarize`, Apple also checks the app, and the script makes a zip file for other Macs. This needs the saved sign-in for `notarytool` with the name `glimmerdeep`.
 
 ## What a computer needs
 
@@ -74,7 +74,7 @@ The Mac app declares support for the macOS Game Mode. In full screen, macOS deci
 To open the game in full screen and then see the status, run these commands:
 
 ```bash
-open "build/Loose Threads.app" --args --full-screen
+open dist/"Loose Threads 1.0.app" --args --full-screen
 ```
 
 ```bash
@@ -114,15 +114,15 @@ cargo run --release -p loose-threads --example exit -- quit --full-screen
 This command runs all tests on Linux in a container. The images are in `packaging/out/tests`.
 
 ```bash
-./packaging/container.sh tests
+./packaging/build.sh tests
 ```
 
 ## Programs for Windows and Linux
 
-The release workflow makes these programs on GitHub. To make them on this computer, start Docker and run this command. It writes the archives to `~/Downloads`.
+The release workflow makes these programs on GitHub. To make them on this computer, start Docker and run this command. It writes the archives to the folder `dist`.
 
 ```bash
-./packaging/container.sh
+./packaging/build.sh
 ```
 
 ## Libraries

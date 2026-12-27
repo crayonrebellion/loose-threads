@@ -1,5 +1,5 @@
 # Makes the programs for Linux and Windows on one computer, and tests the game on Linux.
-# Usage: see container.sh in this folder. The release workflow does not use this file.
+# Usage: see build.sh in this folder. The release workflow does not use this file.
 
 FROM rust:1-bookworm AS base
 RUN dpkg --add-architecture amd64 && apt-get update && apt-get install -y --no-install-recommends \
@@ -18,22 +18,27 @@ COPY . .
 RUN find crates -type f -exec touch {} +
 
 FROM base AS build-linux
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=loose-threads-linux,target=/src/target,sharing=locked \
     cargo build --locked --release -p loose-threads --target x86_64-unknown-linux-gnu && mkdir /out && \
     cp target/x86_64-unknown-linux-gnu/release/loose-threads /out/
 
 FROM base AS build-windows
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=loose-threads-windows,target=/src/target,sharing=locked \
     cargo build --locked --release -p loose-threads --target x86_64-pc-windows-gnu && mkdir /out && \
     cp target/x86_64-pc-windows-gnu/release/loose-threads.exe "/out/Loose Threads.exe" && \
     x86_64-w64-mingw32-objdump -p "/out/Loose Threads.exe" | grep "DLL Name" | sort > /out/dlls.txt
 
 # Runs the code checks and the tests, makes the images with a graphics device in software, and starts the game in a real window.
+# A step that fails stops the next steps.
 FROM base AS run-tests
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/target,sharing=locked \
-    mkdir /out && (cargo clippy --locked --workspace --all-targets -- -D warnings && cargo test --locked --workspace) 2>&1 | tee /out/tests.txt | grep -E "^error|test result|panicked|FAILED" ; \
-    cargo run --locked -p loose-threads --example snapshots -- /out/images 2>&1 | tee /out/snapshots.txt | grep -vE "Compiling|Finished|Running" ; \
-    cargo build --locked -p loose-threads && xvfb-run -s "-screen 0 1600x1000x24" bash packaging/linux/window-test.sh target/debug/loose-threads /out 2>&1 | tee /out/window.txt ; ls /out
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=loose-threads-tests,target=/src/target,sharing=locked \
+    mkdir /out && { cargo clippy --locked --workspace --all-targets -- -D warnings && \
+    cargo test --locked --workspace 2>&1 | tee /out/tests.txt && \
+    cargo run --locked -p loose-threads --example snapshots -- /out/images 2>&1 | tee /out/snapshots.txt && \
+    cargo build --locked -p loose-threads && \
+    xvfb-run -s "-screen 0 1600x1000x24" bash packaging/linux/window-test.sh target/debug/loose-threads /out 2>&1 | tee /out/window.txt ; } ; \
+    echo $? > /out/exit-code.txt
 
 FROM scratch AS linux
 COPY --from=build-linux /out/ /

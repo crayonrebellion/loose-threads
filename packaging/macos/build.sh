@@ -1,0 +1,58 @@
+#!/bin/zsh
+# Builds the app for macOS, signs it with the Developer ID certificate, and writes it to the folder "dist" of this repository.
+# The variable OUTPUT selects a different folder.
+# With --notarize, Apple also checks the app, and the script writes a zip file for other Macs.
+# This needs the saved sign-in for notarytool with the name "glimmerdeep". All the games use it.
+# On GitHub, the variables ASC_KEY_FILE, ASC_KEY_ID, and ASC_ISSUER_ID replace the saved sign-in.
+set -euo pipefail
+cd "${0:A:h}/../.."
+name="Loose Threads" file=LooseThreads program=loose-threads id=us.vucetic.loosethreads oldest=14.0
+output=${${OUTPUT:-dist}:A}
+[[ $# == 0 || "$*" == --notarize ]] || { echo "usage: packaging/macos/build.sh [--notarize]" >&2; exit 1; }
+version=$(awk -F'"' '/^version/ { print $2; exit }' Cargo.toml)
+short=${version%.0}
+mkdir -p "$output"
+identity=$(security find-identity -v -p codesigning | awk '/Developer ID Application/ { print $2; exit }')
+[[ -n "$identity" ]] || { echo "This Mac has no Developer ID certificate." >&2; exit 1; }
+
+target=aarch64-apple-darwin
+MACOSX_DEPLOYMENT_TARGET=$oldest cargo build --locked --release -p $program --bin $program --target $target
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+app="$work/$name $short.app"
+resources="$app/Contents/Resources" icons="$work/icon.iconset"
+mkdir -p "$app/Contents/MacOS" "$resources" "$icons"
+cp target/$target/release/$program "$app/Contents/MacOS/$name"
+sed -e "s/\$(PRODUCT_NAME)/$name/; s/\$(EXECUTABLE_NAME)/$name/; s/\$(PRODUCT_BUNDLE_IDENTIFIER)/$id/" \
+    -e "s/\$(MARKETING_VERSION)/$version/; s/\$(CURRENT_PROJECT_VERSION)/$version/; s/\$(MACOSX_DEPLOYMENT_TARGET)/$oldest/" \
+    packaging/macos/Info.plist > "$app/Contents/Info.plist"
+images=packaging/macos/Assets.xcassets/AppIcon.appiconset
+for size in 16 32 128 256 512; do
+    cp $images/icon-$size.png "$icons/icon_${size}x$size.png"
+    cp $images/icon-$((size * 2)).png "$icons/icon_${size}x$size@2x.png"
+done
+# Xcode adds this line by itself.
+plutil -replace CFBundleIconFile -string AppIcon "$app/Contents/Info.plist"
+iconutil --convert icns "$icons" --output "$resources/AppIcon.icns"
+# The About window shows this file.
+cp packaging/licenses.html "$resources/Credits.html"
+cp packaging/macos/PrivacyInfo.xcprivacy "$resources/"
+codesign --force --options runtime --timestamp --entitlements packaging/macos/LooseThreads.entitlements --sign "$identity" "$app"
+codesign --verify --strict "$app"
+packaging/macos/check-app.sh "$app"
+if [[ "${1:-}" == --notarize ]]; then
+    zip="$output/$file-$short-macOS.zip"
+    ditto -c -k --keepParent "$app" "$work/app.zip"
+    account=(--keychain-profile glimmerdeep)
+    [[ -n "${ASC_KEY_FILE:-}" ]] && account=(--key "$ASC_KEY_FILE" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID")
+    xcrun notarytool submit "$work/app.zip" $account --wait
+    # The command stops here if Apple refused the app.
+    xcrun stapler staple "$app"
+    spctl --assess --type execute --verbose "$app"
+    ditto -c -k --keepParent "$app" "$zip"
+    echo "The file for other Macs is $zip"
+fi
+# A new folder replaces the old one, so a copy of the game that runs now is not damaged.
+rm -rf "$output/$name $short.app"
+ditto "$app" "$output/$name $short.app"
+echo "The app is $output/$name $short.app"

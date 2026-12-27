@@ -37,14 +37,16 @@ cargo test --workspace              # test the rules, the sounds, and the game
 cargo clippy --workspace --all-targets
 cargo run -p loose-threads --example snapshots -- <dir>            # test the menus, and write images
 cargo run --release -p loose-threads --example exit -- quit        # test the exit in a real window (macOS)
-./packaging/macos/build-app.sh run  # build and open the macOS app with its sandbox
-./packaging/container.sh tests      # run all tests on Linux in a container
-./packaging/container.sh            # write the Windows and Linux archives to ~/Downloads
+./packaging/macos/build.sh          # write the signed macOS app to dist/ (--notarize: Apple checks it)
+./packaging/build.sh tests          # run all tests on Linux in a container
+./packaging/build.sh                # write the Windows and Linux archives to dist/
 python3 packaging/licenses.py       # make the list of licenses again after a change to Cargo.lock
 ```
 
-- `packaging/macos/project.yml` defines an Xcode project that only makes the bundle and the signature of the macOS app. Cargo compiles the program in `cargo-build.sh` in the same folder. Run `packaging/macos/project.sh` to make the project. Do not commit `LooseThreads.xcodeproj`.
-- The Debug app has the ID `us.vucetic.loosethreads.debug`. The release app has the ID `us.vucetic.loosethreads`. Their settings are separate.
+- Git ignores the folder `dist/`. It contains the files for the players.
+- Glimmerdeep and Speeders have the same build scripts. Keep the three games equal.
+- The release workflow makes the files for the App Store and for GitHub with Xcode. `packaging/macos/project.yml` defines an Xcode project that only makes the bundle and the signature of the macOS app. Cargo compiles the program in `cargo-build.sh` in the same folder. Run `packaging/macos/project.sh` to make the project. Do not commit `LooseThreads.xcodeproj`.
+- The Debug app from Xcode has the ID `us.vucetic.loosethreads.debug`. The release app has the ID `us.vucetic.loosethreads`. Their settings are separate.
 - The macOS display must be on and unlocked for the exit test. Without it, the system gives no pictures.
 
 ## Versions
