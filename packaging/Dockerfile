@@ -1,5 +1,5 @@
 # Makes the programs for Linux and Windows on one computer, and tests the game on Linux.
-# Usage: see build.sh in this folder. The release workflow does not use this file.
+# Usage: see build.sh in this folder.
 
 FROM rust:1-bookworm AS base
 RUN dpkg --add-architecture amd64 && apt-get update && apt-get install -y --no-install-recommends \

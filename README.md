@@ -26,7 +26,7 @@ With `--notarize`, Apple also checks the app, and the script makes a zip file fo
 
 | System | Version | Graphics |
 | --- | --- | --- |
-| macOS | 14 or later | Metal |
+| macOS | 14 or later, Apple silicon | Metal |
 | Windows | 10 or later, 64-bit | DirectX 12 or Vulkan |
 | Linux | X11 or Wayland, ALSA, 64-bit | Vulkan or OpenGL |
 
@@ -89,7 +89,7 @@ xcrun gamepolicyctl game-mode status
 | `crates/audio` | The sound effects and the songs, which the game calculates |
 | `crates/rules` | Rules, collisions, buttons, scores, and bots |
 | `packaging` | The files and scripts that make the programs for each system, and the list of licenses |
-| `scripts` | Scripts for the version, the Git account, and the release secrets |
+| `scripts` | Scripts for the Git account and the release secrets |
 | `docs` | The public web site |
 
 ## Tests
@@ -134,4 +134,4 @@ python3 packaging/licenses.py
 
 ## Releases
 
-[CLAUDE.md](CLAUDE.md) explains versions and tags. [packaging/RELEASE.md](packaging/RELEASE.md) explains certificates and secrets.
+[packaging/RELEASE.md](packaging/RELEASE.md) shows how to make a release on GitHub with the files for the three systems. [CLAUDE.md](CLAUDE.md) explains the versions.

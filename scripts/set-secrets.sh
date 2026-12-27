@@ -1,14 +1,14 @@
 #!/bin/zsh
-# Stores the release secrets in the GitHub repo. You run this script yourself.
+# Stores the secrets for the release workflow in the GitHub repository. You run this script yourself.
 # It uses the vucetica account and does not change the active gh account.
 # It asks for each value, checks it, and never writes it to a file or to the screen.
 set -euo pipefail
-
-repo=vucetica/loose-threads
+cd "${0:A:h}/.."
 team=8594MRU6A8
 GH_TOKEN=$(gh auth token --user vucetica) || { echo "Sign in first: gh auth login --hostname github.com --web" >&2; exit 1; }
 export GH_TOKEN
-gh repo view "$repo" >/dev/null || { echo "The repo $repo does not exist yet." >&2; exit 1; }
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner) || { echo "This folder has no GitHub repository yet." >&2; exit 1; }
+echo "The secrets go to the repository $repo."
 
 put() { printf %s "$2" | gh secret set "$1" -R "$repo"; }
 
@@ -20,22 +20,6 @@ ask_file() {  # <question>; the result is in $file
         echo "  This file does not exist."
     done
 }
-
-certificate() {  # <prefix> <certificate name>
-    ask_file "$2, as a .p12 file"
-    [[ -z "$file" ]] && return
-    local password subject
-    read -s "password?  Password of this file: "; echo
-    subject=$(P12_PASSWORD="$password" openssl pkcs12 -in "$file" -passin env:P12_PASSWORD -nokeys -clcerts -legacy 2>/dev/null | openssl x509 -noout -subject 2>/dev/null) ||
-    subject=$(P12_PASSWORD="$password" openssl pkcs12 -in "$file" -passin env:P12_PASSWORD -nokeys -clcerts 2>/dev/null | openssl x509 -noout -subject 2>/dev/null) ||
-        { echo "  The password is wrong, or this is not a .p12 file. Nothing was stored." >&2; exit 1; }
-    [[ "$subject" == *"$2"* && "$subject" == *"$team"* ]] || { echo "  This is a different certificate: $subject" >&2; exit 1; }
-    put "$1_BASE64" "$(base64 -i "$file")"
-    put "$1_PASSWORD" "$password"
-}
-
-gh variable set TEAM_ID -R "$repo" --body "$team"
-put KEYCHAIN_PASSWORD "$(openssl rand -hex 24)"
 
 ask_file "App Store Connect API key, AuthKey_XXXX.p8"
 if [[ -n "$file" ]]; then
@@ -49,6 +33,15 @@ if [[ -n "$file" ]]; then
     put ASC_KEY_BASE64 "$(base64 -i "$file")"
 fi
 
-certificate DEVID_CERT "Developer ID Application"
+ask_file "Developer ID Application certificate, as a .p12 file"
+if [[ -n "$file" ]]; then
+    read -s "password?  Password of this file: "; echo
+    subject=$(P12_PASSWORD="$password" openssl pkcs12 -in "$file" -passin env:P12_PASSWORD -nokeys -clcerts -legacy 2>/dev/null | openssl x509 -noout -subject 2>/dev/null) ||
+    subject=$(P12_PASSWORD="$password" openssl pkcs12 -in "$file" -passin env:P12_PASSWORD -nokeys -clcerts 2>/dev/null | openssl x509 -noout -subject 2>/dev/null) ||
+        { echo "  The password is wrong, or this is not a .p12 file. The certificate was not stored." >&2; exit 1; }
+    [[ "$subject" == *"Developer ID Application"* && "$subject" == *"$team"* ]] || { echo "  This is a different certificate: $subject" >&2; exit 1; }
+    put DEVID_CERT_BASE64 "$(base64 -i "$file")"
+    put DEVID_CERT_PASSWORD "$password"
+fi
 
-echo; echo "The repo now has these secrets:"; gh secret list -R "$repo"
+echo; echo "The repository now has these secrets:"; gh secret list -R "$repo"

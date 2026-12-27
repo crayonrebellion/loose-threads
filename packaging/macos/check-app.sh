@@ -14,5 +14,5 @@ for file in AppIcon.icns Credits.html; do
     [[ -f "$app/Contents/Resources/$file" ]] || fail "$file is not in the app"
 done
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-[[ "$version" == "$("${0:A:h}/../../scripts/version.sh")" ]] || fail "the app has the version $version"
+[[ "$version" == "$(awk -F'"' '/^version/ { print $2; exit }' "${0:A:h}/../../Cargo.toml")" ]] || fail "the app has the version $version"
 echo "ok: $app, version $version, $(lipo -archs "$program"), $(du -sh "$app" | cut -f1)"
