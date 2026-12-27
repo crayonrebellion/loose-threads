@@ -50,15 +50,5 @@ if [[ -n "$file" ]]; then
 fi
 
 certificate DEVID_CERT "Developer ID Application"
-certificate DIST_CERT "Apple Distribution"
-certificate INSTALLER_CERT "3rd Party Mac Developer Installer"
-
-ask_file "Mac App Store profile, .provisionprofile"
-if [[ -n "$file" ]]; then
-    plist=$(security cms -D -i "$file" 2>/dev/null) || { echo "  This is not a profile." >&2; exit 1; }
-    [[ "$plist" == *"$team.us.vucetic.loosethreads<"* && "$plist" == *"<string>OSX</string>"* ]] ||
-        { echo "  This profile is not a Mac profile for us.vucetic.loosethreads." >&2; exit 1; }
-    put PROVISIONING_PROFILE_BASE64 "$(base64 -i "$file")"
-fi
 
 echo; echo "The repo now has these secrets:"; gh secret list -R "$repo"

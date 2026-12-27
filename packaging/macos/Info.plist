@@ -16,6 +16,5 @@
     <key>GCSupportsGameMode</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>© 2026 Aleksandar Vucetic</string>
-    <key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict>
 </plist>

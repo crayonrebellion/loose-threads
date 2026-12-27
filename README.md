@@ -89,7 +89,6 @@ xcrun gamepolicyctl game-mode status
 | `crates/audio` | The sound effects and the songs, which the game calculates |
 | `crates/rules` | Rules, collisions, buttons, scores, and bots |
 | `packaging` | The files and scripts that make the programs for each system, and the list of licenses |
-| `store` | The text, the images, and the steps for the App Store |
 | `scripts` | Scripts for the version, the Git account, and the release secrets |
 | `docs` | The public web site |
 

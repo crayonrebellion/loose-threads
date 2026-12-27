@@ -41,7 +41,6 @@ plutil -replace CFBundleIconFile -string AppIcon "$app/Contents/Info.plist"
 iconutil --convert icns "$icons" --output "$resources/AppIcon.icns"
 # The About window shows this file.
 cp packaging/licenses.html "$resources/Credits.html"
-cp packaging/macos/PrivacyInfo.xcprivacy "$resources/"
 codesign --force --options runtime $timestamp --entitlements packaging/macos/LooseThreads.entitlements --sign "$identity" "$app"
 codesign --verify --strict "$app"
 packaging/macos/check-app.sh "$app"
