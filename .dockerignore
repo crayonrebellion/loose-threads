@@ -1,9 +1,8 @@
-# The container needs only the code and the packaging files.
+# The container needs only the code and some packaging files.
 *
 !Cargo.toml
 !Cargo.lock
 !crates
-!packaging
+!packaging/linux
+!packaging/windows
 **/.DS_Store
-packaging/out
-packaging/macos

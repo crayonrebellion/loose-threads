@@ -37,46 +37,41 @@ cargo clippy --workspace --all-targets
 cargo run -p loose-threads --example snapshots -- <dir>            # test the menus, and write images
 cargo run --release -p loose-threads --example exit -- quit        # test the exit in a real window (macOS)
 ./packaging/macos/build.sh          # write the signed macOS app to dist/ (--notarize: Apple checks it)
-./packaging/build.sh tests          # run all tests on Linux in a container
+./packaging/test.sh                 # run all tests for macOS, Linux, and Windows on this Mac
 ./packaging/build.sh                # write the Windows and Linux archives to dist/
 python3 packaging/licenses.py       # make the list of licenses again after a change to Cargo.lock
 ```
 
 - Git ignores the folder `dist/`. It contains the files for the players.
-- Glimmerdeep and Speeders have the same build scripts. Keep the three games equal.
+- `packaging/test.sh` runs all tests on this Mac for macOS, Linux, and Windows. Linux uses a container, and Windows uses Wine in a container. The results are in `packaging/out/tests`. Run it before each release.
+- Wine is not the real Windows. It does not test the graphics or the sound output there.
+- `.github/workflows/release.yml` makes the files on GitHub. It starts only by hand or with a tag, because the minutes on GitHub cost money. Do not add tests or other automatic starts to GitHub. The user runs `scripts/set-secrets.sh` to store the secrets.
+- Glimmerdeep and Speeders have the same build scripts and the same workflow. Keep the three games equal.
 - The macOS display must be on and unlocked for the exit test. Without it, the system gives no pictures.
 
-## Versions
+## How to make a release
 
-- `version` in `Cargo.toml` is the version that players see. It has the form `X.Y.Z`.
-- A release with new features increases the minor number: `1.0.0` to `1.1.0`.
-- A release with only corrections increases the patch number: `1.1.0` to `1.1.1`.
+Make a release only when the user asks for it. GitHub Actions costs money, so all tests run on this Mac, and GitHub only builds the files.
 
-## Release
-
-All changes go to `main` through a pull request.
-
-1. Make a branch with the name `release/X.Y.Z`.
-2. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`.
-3. In `CHANGELOG.md`, move the `[Unreleased]` entries to `[X.Y.Z] - YYYY-MM-DD`. Update the links at the end of the file.
-4. Open a pull request. Wait until the `Tests` workflow is green, and then merge it.
-5. Start the workflow `release.yml` on `main` with the option **Make a release**. It makes the tag and the release:
+1. Go to the latest `main`. The folder must have no other changes.
+2. Select the new version. New features increase the minor number: `1.0.0` to `1.1.0`. Corrections increase the patch number: `1.1.0` to `1.1.1`. If the present version has no tag, use it. Ask the user if the choice is not clear.
+3. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`. Then search the documents for the old version. In `CHANGELOG.md`, move the `[Unreleased]` entries to `[X.Y.Z] - YYYY-MM-DD`.
+4. Run `packaging/test.sh`. It tests the game on macOS, Linux, and Windows. Start it in the background, because it needs some minutes, and more than an hour if the container has no saved results. All three systems must pass. If a test fails, correct the problem and run the script again. Do not make a release with a failed test.
+5. Open a pull request, and ask the user to merge it. Then run `git switch main` and `git pull --ff-only`.
+6. If `main` has other new changes now, run `packaging/test.sh` again. The tests must see the same code as the release.
+7. Start the release on GitHub. The workflow makes the tag, the three files, and the release:
 
    ```bash
-   GH_TOKEN=$(gh auth token --user vucetica) gh workflow run release.yml -f release=true
+   GH_TOKEN=$(gh auth token --user vucetica) gh workflow run release.yml --repo vucetica/loose-threads -f release=true
    ```
 
-Push a tag or make a release only when the user asks for it. Do not move or use a tag again. If a release has a defect, release a new patch version.
+8. Wait for the run in the background with `gh run watch <id> --interval 60 --exit-status`.
+9. Run `gh release view vX.Y.Z --repo vucetica/loose-threads` with the number of the new version. The release must have one file each for macOS, Windows, and Linux.
+10. Give the user the link to the release. If the name of the Mac file contains `test`, tell the user that the secrets of Apple are missing.
 
-| Workflow | Start | Result |
-| --- | --- | --- |
-| `tests.yml` | Pull request, change of the game on `main` | All tests on macOS, Windows, and Linux |
-| `release.yml` | Change of the game on `main` | The files for the three systems, for 30 days |
-| `release.yml` with **Make a release**, or a tag | Manual start | A GitHub release with the three files |
+Do not move or use a tag again. If a release has a defect, make a new release with a higher patch number.
 
-The two workflows are the same in the three games. `packaging/RELEASE.md` explains the certificate and the secrets.
-
-Do not write a secret, a `.p8` file, or a `.p12` file to the repo. The user runs `scripts/set-secrets.sh` to store the secrets.
+All changes go to `main` through a pull request. `packaging/RELEASE.md` explains the certificate and the secrets. Do not write a secret, a `.p8` file, or a `.p12` file to the repo.
 
 ## Structure of the code
 

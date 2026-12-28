@@ -1,5 +1,5 @@
 # Makes the programs for Linux and Windows on one computer, and tests the game on Linux.
-# Usage: see build.sh in this folder.
+# Usage: see build.sh and test.sh in this folder.
 
 FROM rust:1-bookworm AS base
 RUN dpkg --add-architecture amd64 && apt-get update && apt-get install -y --no-install-recommends \
@@ -30,7 +30,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lo
 
 # Runs the code checks and the tests, makes the images with a graphics device in software, and starts the game in a real window.
 # A step that fails stops the next steps.
-FROM base AS run-tests
+FROM base AS run-linux-tests
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=loose-threads-tests,target=/src/target,sharing=locked \
     mkdir /out && { cargo clippy --locked --workspace --all-targets -- -D warnings && \
@@ -40,9 +40,17 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lo
     xvfb-run -s "-screen 0 1600x1000x24" bash packaging/linux/window-test.sh target/debug/loose-threads /out 2>&1 | tee /out/window.txt ; } ; \
     echo $? > /out/exit-code.txt
 
+# Makes the tests as Windows programs. The script test.sh runs them with Wine. The three games share the saved results, because they use almost the same libraries.
+FROM base AS build-windows-tests
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=family-games-windows-tests,target=/src/target,sharing=locked \
+    mkdir /out && cargo test --locked --workspace --no-run --target x86_64-pc-windows-gnu --message-format=json > /tmp/build.json && \
+    python3 packaging/windows/collect-tests.py /tmp/build.json /out
+
 FROM scratch AS linux
 COPY --from=build-linux /out/ /
 FROM scratch AS windows
 COPY --from=build-windows /out/ /
-FROM scratch AS tests
-COPY --from=run-tests /out/ /
+FROM scratch AS linux-tests
+COPY --from=run-linux-tests /out/ /
+FROM scratch AS windows-test-programs
+COPY --from=build-windows-tests /out/ /
