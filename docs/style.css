@@ -1,8 +1,0 @@
-:root { color-scheme: dark; }
-body { margin: 0; background: #0b1024; color: #f3ead6; font: 18px/1.6 "Avenir Next", Avenir, system-ui, sans-serif; }
-main { max-width: 640px; margin: 48px auto; padding: 32px 40px; border: 2px dashed #c98f3c; border-radius: 6px; }
-h1, h2 { font-family: Rockwell, "Roboto Slab", Georgia, serif; line-height: 1.2; }
-h1 { font-size: 40px; margin-top: 0; }
-a { color: #55a9f5; }
-img { width: 100%; border-radius: 6px; }
-@media (max-width: 720px) { main { margin: 16px; padding: 20px; } }

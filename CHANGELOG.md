@@ -1,14 +1,14 @@
 # Changelog
 
-This file lists all important changes to Loose Threads.
-
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The versions follow [Semantic Versioning](https://semver.org/).
+This file lists the important changes to Loose Threads. The newest version is at the top.
 
 ## [Unreleased]
 
 ### Changed
 
 - The game now uses Rust. One program supports macOS, Windows, and Linux.
+- The settings of the Mac app are in `~/Library/Application Support/Loose Threads`, as in the other two games. The app has no sandbox.
+- The icon has no empty border on Windows and Linux.
 - The fonts are Rokkitt and Nunito Sans.
 - The game does not read the settings of the earlier app in Swift.
 
