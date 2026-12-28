@@ -110,11 +110,13 @@ This command opens a window on a Mac, starts a match, and quits. Replace `quit` 
 cargo run --release -p loose-threads --example exit -- quit --full-screen
 ```
 
-This command runs all tests on Linux in a container. The images are in `packaging/out/tests`.
+This command runs all tests for macOS, Linux, and Windows on this Mac. Run it before each release. It needs Docker. The results are in `packaging/out/tests`.
 
 ```bash
-./packaging/build.sh tests
+./packaging/test.sh
 ```
+
+The Windows tests use the program Wine. It is not the real Windows, so start a new version one time on a Windows computer before you share it.
 
 ## Programs for Windows and Linux
 

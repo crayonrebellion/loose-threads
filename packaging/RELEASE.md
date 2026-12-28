@@ -8,15 +8,18 @@ A release is a page on GitHub with the files for the three systems:
 - `LooseThreads-1.0-Windows.zip`
 - `LooseThreads-1.0-Linux.tar.gz`
 
+Claude can do these steps for you, because `CLAUDE.md` contains them. Ask Claude to make a release.
+
 Do these steps for each release:
 
 1. Change `version` in `Cargo.toml`, and run `cargo check` to update `Cargo.lock`. Also update `CHANGELOG.md`.
-2. Put the change on `main`.
-3. Open the page [Actions](https://github.com/vucetica/loose-threads/actions/workflows/release.yml) on GitHub.
-4. Click **Run workflow**, and select **Make a release**. Then click the green button **Run workflow**.
-5. Wait about 15 minutes. The files are then on the page [Releases](https://github.com/vucetica/loose-threads/releases).
+2. Run `packaging/test.sh`. All tests must pass on the three systems.
+3. Put the change on `main`.
+4. Open the page [Actions](https://github.com/vucetica/loose-threads/actions/workflows/release.yml) on GitHub.
+5. Click **Run workflow**, and select **Make a release**. Then click the green button **Run workflow**.
+6. Wait about 15 minutes. The files are then on the page [Releases](https://github.com/vucetica/loose-threads/releases).
 
-This command does the same as steps 3 and 4:
+This command does the same as steps 4 and 5:
 
 ```bash
 gh workflow run release.yml --repo vucetica/loose-threads -f release=true
@@ -45,9 +48,7 @@ The present certificate ends on 2027-02-01. Make a new one before this date, and
 
 ## Builds without a release
 
-The workflow also makes the three files after each change of the game on `main`. They are at the end of the page of the run, below **Artifacts**, for 30 days.
-
-The workflow `tests.yml` runs all tests on macOS, Windows, and Linux for each pull request and each change of the game on `main`.
+GitHub Actions costs money, so nothing starts automatically. To make the three files without a release, click **Run workflow** and do not select **Make a release**. The files are at the end of the page of the run, below **Artifacts**, for 30 days.
 
 ## Problems
 
@@ -56,4 +57,4 @@ The workflow `tests.yml` runs all tests on macOS, Windows, and Linux for each pu
 | `the program imports private functions` | A new version of a library uses a private function of macOS. Look at the end of `crates/app/src/mac.rs` for the solution. |
 | The check by Apple has the status `Invalid` | Run `xcrun notarytool log <id>` with the API key to see the reason. |
 
-Glimmerdeep and Speeders have the same build scripts and the same workflows. Keep the three games equal.
+Glimmerdeep and Speeders have the same build scripts and the same workflow. Keep the three games equal.
