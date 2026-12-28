@@ -31,17 +31,14 @@ cp target/$target/release/$program "$app/Contents/MacOS/$name"
 sed -e "s/\$(PRODUCT_NAME)/$name/; s/\$(EXECUTABLE_NAME)/$name/; s/\$(PRODUCT_BUNDLE_IDENTIFIER)/$id/" \
     -e "s/\$(MARKETING_VERSION)/$version/; s/\$(CURRENT_PROJECT_VERSION)/$version/; s/\$(MACOSX_DEPLOYMENT_TARGET)/$oldest/" \
     packaging/macos/Info.plist > "$app/Contents/Info.plist"
-images=packaging/macos/Assets.xcassets/AppIcon.appiconset
+images=packaging/macos/icon
 for size in 16 32 128 256 512; do
     cp $images/icon-$size.png "$icons/icon_${size}x$size.png"
     cp $images/icon-$((size * 2)).png "$icons/icon_${size}x$size@2x.png"
 done
-# Xcode adds this line by itself.
-plutil -replace CFBundleIconFile -string AppIcon "$app/Contents/Info.plist"
 iconutil --convert icns "$icons" --output "$resources/AppIcon.icns"
 # The About window shows this file.
 cp packaging/licenses.html "$resources/Credits.html"
-cp packaging/macos/PrivacyInfo.xcprivacy "$resources/"
 codesign --force --options runtime $timestamp --entitlements packaging/macos/LooseThreads.entitlements --sign "$identity" "$app"
 codesign --verify --strict "$app"
 packaging/macos/check-app.sh "$app"

@@ -1,304 +1,126 @@
-name: Build, Notarize & Release
+name: Release
 
-# The macOS part of this workflow has the same design as the release workflow of Screen Snipe.
+# This file is the same in Glimmerdeep, Loose Threads, and Speeders. Change it in all three games.
 #
-#  * check-tag       runs first. On a tag, it makes sure that the tag has the same
-#                    version as Cargo.toml, and that the secrets for the Mac app exist.
-#
-#  * windows-linux   makes the archives for Windows and Linux. They have no signature.
-#
-#  * notarized-app   runs on each change of the game on main, on tags, and on manual
-#                    dispatch. It makes a notarized .app, as a .zip and as a .dmg.
-#
-#  * test-app        replaces notarized-app until the variable TEAM_ID exists. It makes
-#                    a .app without a certificate, which is only for tests.
-#
-#  * github-release  runs only on a tag. It attaches the files of the two jobs
-#                    above to the GitHub Release.
-#
-#  * app-store       runs only on a vX.Y.Z tag or on manual dispatch. It uploads a
-#                    signed .pkg to App Store Connect. You then submit the build
-#                    for review by hand.
-#
-# packaging/RELEASE.md explains the secrets and how to set them.
+# It makes the files for macOS, Windows, and Linux with the same scripts as a build on a Mac.
+#  * A change of the game on main makes only the files. They stay on the page of the run for 30 days.
+#  * "Run workflow" with the option "Make a release" also puts the files in a new GitHub release.
+#    The release gets the version from Cargo.toml.
+#  * A tag such as v1.2.0 also makes a release.
+# Without the secrets of Apple, the Mac app is only for tests, and macOS shows a warning.
 
 on:
   push:
     branches: [main]
     # A change of only the documents does not need a new build. Tags ignore this filter.
-    paths-ignore: ['docs/**', 'store/**', '**.md']
-    tags: ['v*.*.*']
+    paths-ignore: ['docs/**', '**.md']
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      release:
+        description: Make a release
+        type: boolean
+        default: false
 
+# A new change on main must not stop a release.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
-env:
-  TEAM_ID: ${{ vars.TEAM_ID }}
-  BUNDLE_ID: us.vucetic.loosethreads
-  PRODUCT_NAME: Loose Threads
-
 jobs:
-  check-tag:
-    name: Check the version
+  check:
+    name: Check the version and the secrets
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      has-secrets: ${{ steps.secrets.outputs.complete }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Compare the tag with Cargo.toml
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Read the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAKES_RELEASE: ${{ inputs.release }}
         run: |
-          set -euo pipefail
-          VERSION=$(./scripts/version.sh)
-          if [[ "$GITHUB_REF_NAME" != "v$VERSION" ]]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has the version $VERSION."
-            exit 1
+          version=$(awk -F'"' '/^version/ { print $2; exit }' Cargo.toml)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$version" && "$GITHUB_REF_NAME" != "v${version%.0}" ]]; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml has the version $version."
+              exit 1
+            fi
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          elif [[ "$MAKES_RELEASE" == true ]]; then
+            if [[ "$GITHUB_REF_NAME" != main ]]; then
+              echo "::error::Select the branch main to make a release."
+              exit 1
+            fi
+            tags=$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name')
+            if grep -qxF -e "v$version" -e "v${version%.0}" <<< "$tags"; then
+              echo "::error::The version $version already has a release or a tag. Increase the version in Cargo.toml first."
+              exit 1
+            fi
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Look for the secrets of Apple
-        if: startsWith(github.ref, 'refs/tags/v')
+        id: secrets
         env:
           DEVID_CERT_BASE64: ${{ secrets.DEVID_CERT_BASE64 }}
           DEVID_CERT_PASSWORD: ${{ secrets.DEVID_CERT_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
         run: |
           missing=
-          for name in TEAM_ID DEVID_CERT_BASE64 DEVID_CERT_PASSWORD KEYCHAIN_PASSWORD ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_BASE64; do
+          for name in DEVID_CERT_BASE64 DEVID_CERT_PASSWORD ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_BASE64; do
             [[ -n "${!name}" ]] || missing="$missing $name"
           done
-          if [[ -n "$missing" ]]; then
-            echo "::error::These values are missing:$missing. Run scripts/set-secrets.sh on a Mac."
-            exit 1
+          if [[ -z "$missing" ]]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The Mac app is only for tests, because these secrets are missing:$missing. Run scripts/set-secrets.sh on a Mac."
           fi
 
   windows-linux:
-    name: Archive (${{ matrix.system }})
-    needs: check-tag
-    runs-on: ${{ matrix.runner }}
-    # An older Linux system makes a program that runs on more computers.
-    container: ${{ matrix.container }}
-    timeout-minutes: 40
+    name: ${{ matrix.name }}
+    needs: check
+    # The container has the same processor type as the container on a Mac.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
     strategy:
       matrix:
         include:
-          - { system: linux, runner: ubuntu-latest, container: 'rust:1-bookworm', program: loose-threads }
-          - { system: windows, runner: windows-latest, container: '', program: loose-threads.exe }
-    defaults:
-      run:
-        shell: bash
-
+          - { name: Windows, system: windows }
+          - { name: Linux, system: linux }
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install the sound library
-        if: matrix.system == 'linux'
-        run: apt-get update && apt-get install -y --no-install-recommends libasound2-dev
-
-      - name: Install Rust
-        if: matrix.system == 'windows'
-        run: rustup update stable --no-self-update && rustup default stable
+      - name: Install the tools of the script
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh zip
 
       - name: Build
-        env:
-          # The Windows program contains the C library, so the player does not have to install it.
-          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
-        run: cargo build --locked --release -p loose-threads --bin loose-threads
+        run: packaging/build.sh ${{ matrix.system }}
 
-      - name: Pack
-        run: ./packaging/pack.sh ${{ matrix.system }} "target/release/${{ matrix.program }}" dist
-
-      - name: Upload artifact
+      - name: Keep the file
         uses: actions/upload-artifact@v7
         with:
-          name: LooseThreads-${{ matrix.system }}
-          path: dist/LooseThreads-*
+          name: ${{ matrix.name }}
+          path: dist/*-${{ matrix.name }}.*
           if-no-files-found: error
           retention-days: 30
 
-  notarized-app:
-    name: Notarized .app (artifact)
-    needs: check-tag
-    # scripts/set-secrets.sh stores the variable TEAM_ID together with the secrets.
-    if: vars.TEAM_ID != ''
+  macos:
+    name: macOS
+    needs: check
     runs-on: macos-15
-    timeout-minutes: 40
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
-
-      - name: Install Rust and XcodeGen
-        run: |
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          brew install xcodegen
-
-      - name: Generate Xcode project
-        run: ./packaging/macos/project.sh
-
-      - name: Import Developer ID certificate
-        env:
-          DEVID_CERT_BASE64: ${{ secrets.DEVID_CERT_BASE64 }}
-          DEVID_CERT_PASSWORD: ${{ secrets.DEVID_CERT_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-        run: |
-          set -euo pipefail
-          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
-          P12="$RUNNER_TEMP/devid.p12"
-          echo "$DEVID_CERT_BASE64" | base64 --decode > "$P12"
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security import "$P12" -P "$DEVID_CERT_PASSWORD" \
-            -A -t cert -f pkcs12 -k "$KEYCHAIN" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
-          security find-identity -v "$KEYCHAIN"
-
-      - name: Archive (Release, Developer ID)
-        run: |
-          set -euo pipefail
-          # The build number is the run number, so each release has a higher number.
-          xcodebuild archive \
-            -project packaging/macos/LooseThreads.xcodeproj \
-            -scheme LooseThreads \
-            -configuration Release \
-            -destination 'generic/platform=macOS' \
-            -archivePath "$RUNNER_TEMP/devid.xcarchive" \
-            CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_IDENTITY="Developer ID Application" \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
-          test -d "$RUNNER_TEMP/devid.xcarchive"
-
-      - name: Export Developer ID .app
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/ExportOptions-devid.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key>
-            <string>developer-id</string>
-            <key>teamID</key>
-            <string>$TEAM_ID</string>
-            <key>signingStyle</key>
-            <string>manual</string>
-            <key>signingCertificate</key>
-            <string>Developer ID Application</string>
-          </dict>
-          </plist>
-          EOF
-
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/devid.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-devid.plist" \
-            -exportPath "$RUNNER_TEMP/devid-export"
-          ls -la "$RUNNER_TEMP/devid-export"
-          ./packaging/macos/check-app.sh "$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app" "arm64 x86_64"
-
-      - name: Notarize & staple
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
-        run: |
-          set -euo pipefail
-          KEY_FILE="$RUNNER_TEMP/AuthKey.p8"
-          echo "$ASC_KEY_BASE64" | base64 --decode > "$KEY_FILE"
-
-          APP="$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app"
-          test -d "$APP"
-
-          ZIP="$RUNNER_TEMP/notarize.zip"
-          /usr/bin/ditto -c -k --keepParent "$APP" "$ZIP"
-
-          xcrun notarytool submit "$ZIP" \
-            --key "$KEY_FILE" \
-            --key-id "$ASC_KEY_ID" \
-            --issuer "$ASC_ISSUER_ID" \
-            --wait
-
-          xcrun stapler staple "$APP"
-
-      - name: Zip notarized .app
-        run: |
-          set -euo pipefail
-          APP="$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app"
-          VERSION=$(./scripts/version.sh)
-          SHORT=${VERSION%.0}
-          /usr/bin/ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/LooseThreads-$SHORT-macOS.zip"
-
-      - name: Install dmgbuild
-        run: |
-          set -euo pipefail
-          pipx install dmgbuild
-          # Later steps do not always have the pipx folder in PATH.
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Create, sign & notarize DMG
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
-        run: |
-          set -euo pipefail
-          APP="$RUNNER_TEMP/devid-export/${PRODUCT_NAME}.app"
-          VERSION=$(./scripts/version.sh)
-          DMG="$RUNNER_TEMP/LooseThreads-${VERSION%.0}-macOS.dmg"
-
-          VOLUME_NAME="$PRODUCT_NAME" ./packaging/macos/dmg/make-dmg.sh "$APP" "$DMG"
-
-          codesign --sign "Developer ID Application" --timestamp "$DMG"
-
-          KEY_FILE="$RUNNER_TEMP/AuthKey.p8"
-          echo "$ASC_KEY_BASE64" | base64 --decode > "$KEY_FILE"
-          xcrun notarytool submit "$DMG" \
-            --key "$KEY_FILE" \
-            --key-id "$ASC_KEY_ID" \
-            --issuer "$ASC_ISSUER_ID" \
-            --wait
-          xcrun stapler staple "$DMG"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: LooseThreads-macOS
-          path: |
-            ${{ runner.temp }}/LooseThreads-*-macOS.zip
-            ${{ runner.temp }}/LooseThreads-*-macOS.dmg
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Clean up keychain
-        if: always()
-        run: security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
-
-  test-app:
-    name: Test .app (no certificate)
-    needs: check-tag
-    if: vars.TEAM_ID == ''
-    runs-on: macos-15
-    timeout-minutes: 40
-
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -310,20 +132,56 @@ jobs:
           rustup target add aarch64-apple-darwin
 
       - name: Build the app for tests
+        if: needs.check.outputs.has-secrets != 'true'
         run: packaging/macos/build.sh --test
 
-      - name: Upload artifact
+      - name: Import the Developer ID certificate
+        if: needs.check.outputs.has-secrets == 'true'
+        env:
+          DEVID_CERT_BASE64: ${{ secrets.DEVID_CERT_BASE64 }}
+          DEVID_CERT_PASSWORD: ${{ secrets.DEVID_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/build.keychain-db"
+          certificate="$RUNNER_TEMP/devid.p12"
+          # This password is only for the temporary keychain of this run.
+          password=$(openssl rand -hex 24)
+          echo "$DEVID_CERT_BASE64" | base64 --decode > "$certificate"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$certificate" -P "$DEVID_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+      - name: Build, sign, and notarize
+        if: needs.check.outputs.has-secrets == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          export ASC_KEY_FILE="$RUNNER_TEMP/AuthKey.p8"
+          echo "$ASC_KEY_BASE64" | base64 --decode > "$ASC_KEY_FILE"
+          packaging/macos/build.sh --notarize
+
+      - name: Keep the file
         uses: actions/upload-artifact@v7
         with:
-          name: LooseThreads-macOS-test
-          path: dist/LooseThreads-*
+          name: macOS
+          path: dist/*-macOS*.zip
           if-no-files-found: error
           retention-days: 30
 
+      - name: Delete the keychain
+        if: always() && needs.check.outputs.has-secrets == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
+
   github-release:
-    name: GitHub Release
-    needs: [windows-linux, notarized-app]
-    if: startsWith(github.ref, 'refs/tags/v')
+    name: GitHub release
+    needs: [check, windows-linux, macos]
+    if: needs.check.outputs.tag != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -332,155 +190,27 @@ jobs:
       - name: Get the files
         uses: actions/download-artifact@v8
         with:
-          path: ${{ runner.temp }}/files
+          path: files
           merge-multiple: true
 
-      - name: Attach the files
-        uses: softprops/action-gh-release@v3
-        with:
-          files: ${{ runner.temp }}/files/LooseThreads*
-          fail_on_unmatched_files: true
-          generate_release_notes: true
-
-  app-store:
-    name: Upload to App Store Connect
-    needs: check-tag
-    runs-on: macos-15
-    timeout-minutes: 40
-    if: vars.TEAM_ID != '' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v'))
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Select latest stable Xcode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
-
-      - name: Install Rust and XcodeGen
-        run: |
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          brew install xcodegen
-
-      - name: Generate Xcode project
-        run: ./packaging/macos/project.sh
-
-      - name: Import signing certificates
+      - name: Put the files in the release
         env:
-          DIST_CERT_BASE64: ${{ secrets.DIST_CERT_BASE64 }}
-          DIST_CERT_PASSWORD: ${{ secrets.DIST_CERT_PASSWORD }}
-          INSTALLER_CERT_BASE64: ${{ secrets.INSTALLER_CERT_BASE64 }}
-          INSTALLER_CERT_PASSWORD: ${{ secrets.INSTALLER_CERT_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
+          HAS_SECRETS: ${{ needs.check.outputs.has-secrets }}
         run: |
           set -euo pipefail
-          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
-          DIST_P12="$RUNNER_TEMP/dist.p12"
-          INSTALLER_P12="$RUNNER_TEMP/installer.p12"
-
-          echo "$DIST_CERT_BASE64"      | base64 --decode > "$DIST_P12"
-          echo "$INSTALLER_CERT_BASE64" | base64 --decode > "$INSTALLER_P12"
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-
-          security import "$DIST_P12" -P "$DIST_CERT_PASSWORD" \
-            -A -t cert -f pkcs12 -k "$KEYCHAIN" \
-            -T /usr/bin/codesign -T /usr/bin/productbuild
-          security import "$INSTALLER_P12" -P "$INSTALLER_CERT_PASSWORD" \
-            -A -t cert -f pkcs12 -k "$KEYCHAIN" \
-            -T /usr/bin/codesign -T /usr/bin/productbuild
-
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
-          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
-          security find-identity -v "$KEYCHAIN"
-
-      - name: Install provisioning profile
-        env:
-          PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
-        run: |
-          set -euo pipefail
-          PROFILE="$RUNNER_TEMP/app.provisionprofile"
-          echo "$PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE"
-
-          PROFILES_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
-          mkdir -p "$PROFILES_DIR"
-
-          PLIST="$RUNNER_TEMP/profile.plist"
-          security cms -D -i "$PROFILE" > "$PLIST"
-          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$PLIST")
-          NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$PLIST")
-
-          cp "$PROFILE" "$PROFILES_DIR/$UUID.provisionprofile"
-          echo "PROFILE_NAME=$NAME" >> "$GITHUB_ENV"
-          echo "Installed provisioning profile: $NAME ($UUID)"
-
-      - name: Archive (Release, Apple Distribution)
-        run: |
-          set -euo pipefail
-          # The build number is the run number, so each release has a higher number.
-          xcodebuild archive \
-            -project packaging/macos/LooseThreads.xcodeproj \
-            -scheme LooseThreads \
-            -configuration Release \
-            -destination 'generic/platform=macOS' \
-            -archivePath "$RUNNER_TEMP/LooseThreads.xcarchive" \
-            CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            APP_PROFILE="$PROFILE_NAME" \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
-          test -d "$RUNNER_TEMP/LooseThreads.xcarchive"
-
-      # "xcodebuild -exportArchive" needs a profile that contains the installer
-      # certificate, and the developer portal cannot make one. App Store Connect
-      # does not need it, so productbuild packs the signed app directly.
-      - name: Build signed .pkg for the App Store
-        run: |
-          set -euo pipefail
-          APP="$RUNNER_TEMP/LooseThreads.xcarchive/Products/Applications/${PRODUCT_NAME}.app"
-          test -d "$APP"
-          test -f "$APP/Contents/embedded.provisionprofile"
-          ./packaging/macos/check-app.sh "$APP" "arm64 x86_64"
-          codesign -d --entitlements - --xml "$APP" | plutil -p - | grep -q '"com.apple.security.app-sandbox" => \(1\|true\)'
-
-          INSTALLER_IDENTITY=$(security find-identity -v "$RUNNER_TEMP/build.keychain-db" \
-            | grep -oE '"(3rd Party Mac Developer Installer|Mac Installer Distribution)[^"]*"' \
-            | head -1 | tr -d '"')
-          test -n "$INSTALLER_IDENTITY"
-          echo "Signing pkg with: $INSTALLER_IDENTITY"
-
-          mkdir -p "$RUNNER_TEMP/export"
-          productbuild \
-            --component "$APP" /Applications \
-            --sign "$INSTALLER_IDENTITY" \
-            "$RUNNER_TEMP/export/${PRODUCT_NAME}.pkg"
-          ls -la "$RUNNER_TEMP/export"
-
-      - name: Upload to App Store Connect
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
-        run: |
-          set -euo pipefail
-          KEYS_DIR="$HOME/.appstoreconnect/private_keys"
-          mkdir -p "$KEYS_DIR"
-          echo "$ASC_KEY_BASE64" | base64 --decode > "$KEYS_DIR/AuthKey_${ASC_KEY_ID}.p8"
-
-          PKG="$RUNNER_TEMP/export/${PRODUCT_NAME}.pkg"
-          test -f "$PKG"
-
-          xcrun altool --upload-app \
-            --type macos \
-            --file "$PKG" \
-            --apiKey "$ASC_KEY_ID" \
-            --apiIssuer "$ASC_ISSUER_ID"
-
-      - name: Clean up keychain
-        if: always()
-        run: security delete-keychain "$RUNNER_TEMP/build.keychain-db" || true
+          files=(files/*)
+          ls -l files
+          (( ${#files[@]} == 3 )) || { echo "::error::The release needs 3 files, but there are ${#files[@]}."; exit 1; }
+          notes="Download the file for your system: macOS, Windows, or Linux."
+          if [[ "$HAS_SECRETS" != true ]]; then
+            notes="$notes Apple did not check the Mac app of this release. Try to open it one time, and then click **Open Anyway** in **System Settings**, **Privacy & Security**."
+          fi
+          # The release already exists if somebody made it on the web page of GitHub.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "$TAG" --notes "$notes" --generate-notes
+          fi

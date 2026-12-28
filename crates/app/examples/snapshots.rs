@@ -1,7 +1,6 @@
 //! Tests the menus without a window, and writes an image of each screen.
 //!
 //! Usage: `cargo run --release -p loose-threads --example snapshots -- <folder>`
-//! The option `--store` writes the five images for the stores in 2880 x 1800 pixels.
 
 use egui::{Event, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2};
 use loose_audio::{Audio, Track};
@@ -47,7 +46,7 @@ impl Stage {
         self.screen.capture(&self.session, first, size, 10.0).expect("The device draws a picture.");
         let (second, _) = self.frame(vec![]);
         let picture = self.screen.capture(&self.session, second, size, 10.0).expect("The device draws a picture.");
-        // App Store Connect refuses images with transparency.
+        // The window has no transparency, so the images have none.
         let picture = image::DynamicImage::from(picture).into_rgb8();
         picture.save(self.folder.join(format!("{name}.png"))).expect("The folder accepts files.");
     }
@@ -123,9 +122,7 @@ fn letter(text: &str) -> Meaning {
 }
 
 fn main() {
-    let mut words = std::env::args().skip(1).filter(|a| a != "--store");
-    let folder = PathBuf::from(words.next().unwrap_or_else(|| "snapshots".into()));
-    let is_store = std::env::args().any(|a| a == "--store");
+    let folder = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| "snapshots".into()));
     std::fs::create_dir_all(&folder).expect("The game can make the folder.");
     let (screen, device) = Screen::without_window().expect("The computer has a graphics device.");
     println!("{device}");
@@ -134,9 +131,8 @@ fn main() {
     let store = Store { file: Some(folder.join("settings.json")) };
     let _ = std::fs::remove_file(folder.join("settings.json"));
     let session = Session::new(store.clone(), Audio::silent());
-    let size = if is_store { (1440.0, 900.0) } else { (1280.0, 860.0) };
-    let mut stage = Stage { session, screen, ctx, pictures: Pictures::default(), size, points: 2.0, time: 0.0, folder };
-    if is_store { store_images(&mut stage) } else { test(&mut stage, &store) }
+    let mut stage = Stage { session, screen, ctx, pictures: Pictures::default(), size: (1280.0, 860.0), points: 2.0, time: 0.0, folder };
+    test(&mut stage, &store);
 }
 
 fn test(stage: &mut Stage, store: &Store) {
@@ -267,32 +263,4 @@ fn test(stage: &mut Stage, store: &Store) {
         stage.screen.capture(&stage.session, interface, (2560, 1720), 0.016).expect("The device draws a picture.");
     }
     println!("one picture of 2560 x 1720 needs {:.1} ms with the copy from the device", start.elapsed().as_secs_f64() / count as f64 * 1000.0);
-}
-
-fn store_images(stage: &mut Stage) {
-    stage.play(6.0);
-    stage.shoot("store-2-menu");
-    for seat in &mut stage.session.settings.seats {
-        seat.role = Role::Bot;
-    }
-    stage.session.settings.bot_level = Level::Hard;
-    stage.full_round(9.0);
-    stage.shoot("store-1-playing");
-    stage.full_round(7.0);
-    stage.session.round.apply(Notion::LampOut, 0);
-    stage.play(0.4);
-    stage.shoot("store-3-lamp-out");
-    stage.session.settings.length = Length::Short;
-    stage.session.quit_to_menu();
-    stage.session.start_match();
-    while stage.session.phase != Phase::MatchOver {
-        stage.space();
-        stage.play_until(200.0, |s| matches!(s.phase, Phase::RoundOver | Phase::MatchOver));
-        stage.play(if stage.session.phase == Phase::MatchOver { 0.25 } else { 1.0 });
-    }
-    stage.shoot("store-4-match-over");
-    stage.play(1.0);
-    stage.session.quit_to_menu();
-    stage.session.open(Panel::Guide);
-    stage.shoot("store-5-guide");
 }

@@ -25,10 +25,27 @@ for system in $systems; do
     [[ $system == (windows|linux) ]] || { echo "usage: packaging/build.sh [windows] [linux] | tests" >&2; exit 1; }
 done
 mkdir -p "$output"
+name="Loose Threads" file=LooseThreads program=loose-threads
+version=$(awk -F'"' '/^version/ { print $2; exit }' Cargo.toml)
+short=${version%.0}
 for system in $systems; do
     make $system "$work/programs/$system"
-    program=loose-threads
-    [[ $system == windows ]] && program="Loose Threads.exe"
-    # The release workflow on GitHub uses the same script.
-    packaging/pack.sh $system "$work/programs/$system/$program" "$output"
+    folder="$work/$system/$name $short"
+    mkdir -p "$folder"
+    cp packaging/$system/Read-Me.txt "$folder/Read Me.txt"
+    cp packaging/licenses.html "$folder/Licenses.html"
+    if [[ $system == windows ]]; then
+        cp "$work/programs/windows/$name.exe" "$folder/"
+        zip="$output/$file-$short-Windows.zip"
+        rm -f "$zip"
+        # The option -X keeps the hidden files of macOS out of the zip file.
+        (cd "$work/windows" && zip -qrX "$zip" "$name $short")
+    else
+        cp "$work/programs/linux/$program" "$folder/"
+        cp crates/app/assets/icon.png "$folder/icon.png"
+        # The tar program of macOS must not add its own data. The tar program of Linux does not know these options.
+        flags=(); [[ $OSTYPE == darwin* ]] && flags=(--no-xattrs --no-mac-metadata)
+        tar $flags -C "$work/linux" -czf "$output/$file-$short-Linux.tar.gz" "$name $short"
+    fi
+    ls -l "$output/$file-$short"-${(C)system}.*
 done

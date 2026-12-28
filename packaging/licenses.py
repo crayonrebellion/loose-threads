@@ -7,7 +7,7 @@ With --check, the script does not write. It fails if the file does not agree wit
 import html, json, pathlib, re, subprocess, sys
 
 here = pathlib.Path(__file__).resolve().parent
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnu"]
 allowed = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "CC0-1.0", "0BSD", "BSL-1.0", "Unlicense", "OFL-1.1", "Apache-2.0 WITH LLVM-exception", "MIT-0", "Ubuntu-font-1.0"}
 
 packages = {}

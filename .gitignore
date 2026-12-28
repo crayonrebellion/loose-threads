@@ -1,10 +1,7 @@
 # Build output
-.build/
-build/
-DerivedData/
-
-# XcodeGen makes the project from project.yml
-*.xcodeproj/
+target/
+packaging/out/
+/dist/
 
 # Signing files must never be in git
 *.p8
@@ -12,15 +9,5 @@ DerivedData/
 *.cer
 *.provisionprofile
 
-# Xcode and Swift Package Manager
-.swiftpm/
-xcuserdata/
-*.xcuserstate
-
 # macOS
 .DS_Store
-
-# Rust
-target/
-packaging/out/
-/dist/
