@@ -4,6 +4,8 @@ This file lists the important changes to Loose Threads. The newest version is at
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-28
+
 ### Changed
 
 - The game now uses Rust. One program supports macOS, Windows, and Linux.
@@ -30,4 +32,5 @@ This file lists the important changes to Loose Threads. The newest version is at
 - Programs for Windows and Linux. Each has one file for Intel and AMD processors, and one file for ARM processors.
 - A Quit button in the menu, and the key F11 for full screen.
 
-[Unreleased]: https://github.com/vucetica/loose-threads/commits/main
+[Unreleased]: https://github.com/vucetica/loose-threads/compare/v0.1.0...main
+[0.1.0]: https://github.com/vucetica/loose-threads/releases/tag/v0.1.0
