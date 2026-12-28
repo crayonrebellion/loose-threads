@@ -27,7 +27,7 @@ This file lists the important changes to Loose Threads. The newest version is at
 - Player names and keys that you can change.
 - Four original songs and an option to stop the music.
 - Support for the macOS Game Mode.
-- Programs for Windows and Linux.
+- Programs for Windows and Linux. Each has one file for Intel and AMD processors, and one file for ARM processors.
 - A Quit button in the menu, and the key F11 for full screen.
 
 [Unreleased]: https://github.com/vucetica/loose-threads/commits/main
