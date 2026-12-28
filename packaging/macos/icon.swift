@@ -1,4 +1,4 @@
-// Draws the app icon. Usage: swift icon.swift <output.png>
+// Draws the large icon. Usage: swift packaging/macos/icon.swift crates/app/assets/icon.png
 import AppKit
 
 let side: CGFloat = 1024

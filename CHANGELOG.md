@@ -1,14 +1,14 @@
 # Changelog
 
-This file lists all important changes to Loose Threads.
-
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The versions follow [Semantic Versioning](https://semver.org/).
+This file lists the important changes to Loose Threads. The newest version is at the top.
 
 ## [Unreleased]
 
 ### Changed
 
 - The game now uses Rust. One program supports macOS, Windows, and Linux.
+- The settings of the Mac app are in `~/Library/Application Support/Loose Threads`, as in the other two games. The app has no sandbox.
+- The icon has no empty border on Windows and Linux.
 - The fonts are Rokkitt and Nunito Sans.
 - The game does not read the settings of the earlier app in Swift.
 
@@ -27,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - Player names and keys that you can change.
 - Four original songs and an option to stop the music.
 - Support for the macOS Game Mode.
-- Programs for Windows and Linux.
+- Programs for Windows and Linux. Each has one file for Intel and AMD processors, and one file for ARM processors.
 - A Quit button in the menu, and the key F11 for full screen.
 
 [Unreleased]: https://github.com/vucetica/loose-threads/commits/main

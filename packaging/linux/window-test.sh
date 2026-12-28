@@ -1,7 +1,11 @@
 #!/bin/bash
-# Starts the game in a real window, starts a match with the keyboard, and closes the window.
-# Usage: xvfb-run bash window-test.sh <program> <folder for the images>
+# Makes an image of each menu, starts the game in a real window, starts a match with the keyboard, and closes the window.
+# Usage: packaging/linux/window-test.sh <program> <folder for the images>
+# A computer without a screen gets one in memory.
+[[ -n "${DISPLAY:-}" ]] || exec xvfb-run -s "-screen 0 1600x1000x24" bash "$0" "$@"
 program=$1 out=$2
+# This program clicks through the menus without a window. The tests already built it.
+"$(dirname "$program")/examples/snapshots" "$out/images" > "$out/snapshots.txt" 2>&1 || { echo "FAILED: the images of the menus. Look at snapshots.txt."; exit 1; }
 export XDG_CONFIG_HOME=$(mktemp -d)
 # Full screen needs a window manager.
 openbox 2>/dev/null & manager=$!
@@ -32,5 +36,7 @@ xdotool mousemove "$(awk "BEGIN { printf \"%d\", $X + $WIDTH / 2 + 322 * $scale 
 sleep 0.5; xdotool click 1
 for _ in $(seq 10); do sleep 0.5; kill -0 $game 2>/dev/null || break; done
 if kill -0 $game 2>/dev/null; then echo "FAILED: the game did not quit"; import -window root "$out/window-end.png"; kill $game; exit 1; fi
-wait $game; echo "ok: the game quit with the code $?"
+wait $game; code=$?
+(( code == 0 )) || { echo "FAILED: the game quit with the code $code"; exit 1; }
+echo "ok: the game started a match, filled the screen, and quit"
 find "$XDG_CONFIG_HOME" -type f
