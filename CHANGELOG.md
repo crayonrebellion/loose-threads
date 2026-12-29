@@ -13,7 +13,7 @@ This file lists the important changes to Loose Threads. The newest version is at
 ### Changed
 
 - The game now uses Rust. One program supports macOS, Windows, and Linux.
-- The settings of the Mac app are in `~/Library/Application Support/Loose Threads`, as in the other two games. The app has no sandbox.
+- The settings of the Mac app are in `~/Library/Application Support/Loose Threads`. The app has no sandbox.
 - The icon has no empty border on Windows and Linux.
 - The fonts are Rokkitt and Nunito Sans.
 - The game does not read the settings of the earlier app in Swift.
