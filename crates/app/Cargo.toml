@@ -25,6 +25,10 @@ pollster = "1.0"
 # egui uses these two packages for its letters. The game uses them for the title and the icons.
 skrifa = "0.49"
 vello_cpu = "0.4"
+# These three packages are only for the updates. "ring" is the smaller one of the two packages with the cryptography.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+sha2 = "0.11"
+ureq = { version = "3.6", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
 # This must be the same version as in egui-wgpu.
 wgpu = "30"
 winit = { version = "0.30", features = ["serde"] }

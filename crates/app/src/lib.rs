@@ -10,6 +10,7 @@ pub mod screen;
 pub mod session;
 pub mod settings;
 pub mod ui;
+pub mod update;
 pub mod window;
 
 /// The name of the game. Change it here, and the window, the menus, and the title change too.
