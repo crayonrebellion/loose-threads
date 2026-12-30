@@ -4,6 +4,8 @@ This file lists the important changes to Loose Threads. The newest version is at
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - The game looks for a new version when it starts. You can update it with one click, or skip the version.
@@ -43,5 +45,6 @@ This file lists the important changes to Loose Threads. The newest version is at
 - Programs for Windows and Linux. Each has one file for Intel and AMD processors, and one file for ARM processors.
 - A Quit button in the menu, and the key F11 for full screen.
 
-[Unreleased]: https://github.com/crayonrebellion/loose-threads/compare/v0.1.0...main
+[Unreleased]: https://github.com/crayonrebellion/loose-threads/compare/v0.2.0...main
+[0.2.0]: https://github.com/crayonrebellion/loose-threads/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/crayonrebellion/loose-threads/releases/tag/v0.1.0
