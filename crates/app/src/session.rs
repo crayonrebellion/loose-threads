@@ -1,6 +1,7 @@
 use crate::effects::Effects;
 use crate::look::{DYES, Rgb, audience_rgb};
 use crate::settings::{Key, Role, Seat, Settings, Store};
+use crate::update::{Step, Updates};
 use loose_audio::{Audio, Effect as Sound};
 use loose_rules::{Audience, Bot, EffectKind, Event, Level, Match, Notion, Random, Round, Rules, Vec2};
 use std::collections::HashSet;
@@ -45,6 +46,7 @@ pub struct Session {
     pub effects: Effects,
     pub score: Match,
     pub audio: Audio,
+    pub updates: Updates,
     store: Store,
     /// The settings that the file has.
     saved: Settings,
@@ -86,6 +88,7 @@ impl Session {
             effects: Effects::default(),
             score: Match::new(2, 20),
             audio,
+            updates: Updates::default(),
             store,
             active: vec![],
             bots: vec![],
@@ -141,6 +144,23 @@ impl Session {
 
     fn tap(&self) {
         self.audio.play(Sound::Tap, 1.0, 0.0);
+    }
+
+    // Updates
+
+    /// The message about a new version. It shows only on the menu, and it waits until nobody types and no panel is open.
+    pub fn update(&self) -> Option<Step> {
+        let is_free = self.phase == Phase::Menu && self.naming.is_none() && self.capture.is_none() && self.panel.is_none();
+        is_free.then(|| self.updates.step()).filter(|step| *step != Step::None)
+    }
+
+    /// The game does not show this version again, but it shows the version after it.
+    pub fn skip_update(&mut self) {
+        if let Step::Ready(release) = self.updates.step() {
+            self.settings.skipped_version = Some(release.version);
+        }
+        self.updates.close();
+        self.tap();
     }
 
     // Menu actions
@@ -261,6 +281,13 @@ impl Session {
         self.pressed.insert(code);
         if let Some(slot) = self.capture {
             self.bind(key, slot);
+            return true;
+        }
+        // Only a click starts an update, because a child can press a key by accident.
+        if let Some(step) = self.update() {
+            if code == KeyCode::Escape && step != Step::Installed {
+                self.updates.close();
+            }
             return true;
         }
         use KeyCode::{Escape, KeyP, Space};

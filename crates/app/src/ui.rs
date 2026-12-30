@@ -3,6 +3,7 @@
 use crate::look::{self, BLACK, CREAM, DYES, INK, OCHRE, Rgb, SOFT, Type, audience_rgb, blend, paint};
 use crate::session::{Capture, Panel, Phase, Session};
 use crate::settings::{Length, Role, Seat};
+use crate::update::Step;
 use crate::{TITLE, art};
 use egui::text::{CCursor, CCursorRange, LayoutJob, TextFormat};
 use egui::text_edit::TextEditState;
@@ -78,6 +79,9 @@ pub fn show(ui: &mut Ui, session: &mut Session, pictures: &mut Pictures) -> Opti
             Some(Panel::Guide) => kit.guide(session),
             Some(Panel::Music) => kit.music(session),
             None => {}
+        }
+        if let Some(step) = session.update() {
+            kit.update(session, step);
         }
     } else {
         kit.score_strip(session);
@@ -212,6 +216,16 @@ impl Kit<'_> {
         }
         self.text(rect.center(), Side::Center, text, Type::Body, 18.0 * k, paint(CREAM, 1.0));
         (response, width)
+    }
+
+    /// The important button of a label. The point is its center. Returns true after a click.
+    fn main_button(&self, center: Pos2, text: &str) -> bool {
+        let k = self.k;
+        let rect = Rect::from_center_size(center, vec2(self.width(text, Type::Slab, 28.0 * k) + 84.0 * k, 64.0 * k));
+        let response = self.area(rect, text, false);
+        self.fill(rect, 7.0, paint(if response.hovered() { blend(OCHRE, CREAM, 0.25) } else { OCHRE }, 1.0));
+        self.text(rect.center(), Side::Center, text, Type::Slab, 28.0 * k, paint(INK, 1.0));
+        response.clicked()
     }
 
     /// One row with a title and some options. Returns the number of the option that the player clicked.
@@ -525,6 +539,80 @@ impl Kit<'_> {
                 self.text(pos2(left + 72.0 * k, first + 11.0 * k), Side::Left, notion.title(), Type::Heavy, 20.0 * k, paint(CREAM, 1.0));
                 self.ui.painter().galley(pos2(left + 72.0 * k, first + 26.0 * k), summary, Color32::WHITE);
                 top += height + 24.0 * k;
+            }
+        }
+    }
+
+    /// The label about a new version of the game. It covers the menu.
+    fn update(&mut self, session: &mut Session, step: Step) {
+        let k = self.k;
+        // The controls below the label must not get the clicks.
+        self.ui.interact(self.area, self.ui.scope_id().with("cover"), Sense::click_and_drag());
+        self.ui.painter().rect_filled(self.area, 0.0, paint(BLACK, 0.62));
+        let center = self.area.center();
+        self.label(Rect::from_center_size(center, vec2(700.0, 340.0) * k), OCHRE);
+        let title = |text: &str| {
+            self.text(center - vec2(0.0, 104.0) * k, Side::Center, text, Type::Slab, self.fitted(text, Type::Slab, 42.0 * k, 600.0 * k), paint(CREAM, 1.0));
+        };
+        let line = |text: &str| {
+            let mut job = LayoutJob { halign: egui::Align::Center, ..Default::default() };
+            job.wrap.max_width = 630.0 * k;
+            job.append(text, 0.0, TextFormat { line_height: Some(28.0 * k), ..TextFormat::simple(Type::Body.font(19.0 * k), paint(SOFT, 1.0)) });
+            self.ui.painter().galley(center - vec2(0.0, 64.0) * k, self.ui.painter().layout_job(job), Color32::WHITE);
+        };
+        // Draws the small buttons in one row, and returns the number of the button that the player clicked.
+        let small = |names: &[&str]| {
+            let total: f32 = names.iter().map(|n| self.width(n, Type::Body, 18.0 * k) + 48.0 * k).sum::<f32>() + 16.0 * k * (names.len() - 1) as f32;
+            let (mut x, mut clicked) = (center.x - total / 2.0, None);
+            for (i, name) in names.iter().enumerate() {
+                let (response, width) = self.quiet_button(pos2(x, center.y + 88.0 * k), name);
+                x += width + 16.0 * k;
+                clicked = clicked.or(response.clicked().then_some(i));
+            }
+            clicked
+        };
+        match step {
+            Step::None => {}
+            Step::Ready(release) => {
+                title(&format!("{} {} is here", crate::NAME, release.version));
+                let can_install = session.updates.can_install();
+                line(&if can_install {
+                    format!("You have version {}. The update keeps your settings.", env!("CARGO_PKG_VERSION"))
+                } else {
+                    format!("You have version {}. Get the new one from our page.", env!("CARGO_PKG_VERSION"))
+                });
+                if self.main_button(center + vec2(0.0, 32.0) * k, if can_install { "Update" } else { "Open the page" }) {
+                    if can_install { session.updates.install() } else { session.updates.open_page() }
+                }
+                match small(&["Skip this version", "Later"]) {
+                    Some(0) => session.skip_update(),
+                    Some(_) => session.updates.close(),
+                    None => {}
+                }
+            }
+            Step::Loading(part) => {
+                title("The new version is on its way");
+                line("The game starts again when it is ready.");
+                let bar = Rect::from_center_size(center + vec2(0.0, 24.0) * k, vec2(520.0, 26.0) * k);
+                self.fill(bar, 7.0, paint(CREAM, 0.13));
+                self.fill(Rect::from_min_size(bar.min, vec2((bar.width() * part).max(14.0 * k), bar.height())), 7.0, paint(OCHRE, 1.0));
+                if small(&["Stop"]).is_some() {
+                    session.updates.close();
+                }
+            }
+            Step::Installed => {
+                title("The new version is ready");
+                line("The game starts again now.");
+            }
+            Step::Failed(problem) => {
+                title("The update did not work");
+                line(&problem);
+                if self.main_button(center + vec2(0.0, 32.0) * k, "Open the page") {
+                    session.updates.open_page();
+                }
+                if small(&["Later"]).is_some() {
+                    session.updates.close();
+                }
             }
         }
     }

@@ -4,8 +4,15 @@ This file lists the important changes to Loose Threads. The newest version is at
 
 ## [Unreleased]
 
+### Added
+
+- The game looks for a new version when it starts. You can update it with one click, or skip the version.
+- Windows has a normal installer. It puts the game in the Start menu, and it can also remove the game.
+
 ### Changed
 
+- The Mac game comes in a disk image. Drag the game to the Applications folder.
+- The Linux game is one AppImage file. You do not extract it.
 - Loose Threads is now open source with the MIT license.
 
 ## [0.1.0] - 2026-12-28
@@ -36,5 +43,5 @@ This file lists the important changes to Loose Threads. The newest version is at
 - Programs for Windows and Linux. Each has one file for Intel and AMD processors, and one file for ARM processors.
 - A Quit button in the menu, and the key F11 for full screen.
 
-[Unreleased]: https://github.com/vucetica/loose-threads/compare/v0.1.0...main
-[0.1.0]: https://github.com/vucetica/loose-threads/releases/tag/v0.1.0
+[Unreleased]: https://github.com/crayonrebellion/loose-threads/compare/v0.1.0...main
+[0.1.0]: https://github.com/crayonrebellion/loose-threads/releases/tag/v0.1.0

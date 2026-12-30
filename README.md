@@ -27,8 +27,8 @@ The folder [docs](docs/README.md) shows all options: the keys, the points, the t
 | `cargo test --workspace` | Runs the tests on this computer |
 | `./packaging/test.sh` | Runs all tests for macOS, Linux, and Windows on a Mac |
 | `./packaging/macos/build.sh` | Makes the signed app for this Mac in the folder `dist` |
-| `./packaging/macos/build.sh --notarize` | Apple also checks the app. It also makes a zip file for other Macs. |
-| `./packaging/build.sh` | Makes the files for Windows and Linux in the folder `dist` |
+| `./packaging/macos/build.sh --notarize` | Apple also checks the app. It also makes a disk image for other Macs. |
+| `./packaging/build.sh` | Makes the Windows installer and the AppImage files for Linux in the folder `dist` |
 | `python3 packaging/licenses.py` | Makes the page with the licenses again after a change of the libraries |
 
 The page [4. Build and share the game](docs/4-Build-and-Share.md) shows all the details.
@@ -41,7 +41,7 @@ The page [4. Build and share the game](docs/4-Build-and-Share.md) shows all the 
 | `crates/rules` | The rules of the game: needles, threads, buttons, scores, and bots |
 | `crates/audio` | The sounds and the songs |
 | `docs` | Instructions for players and for the person who makes the game |
-| `packaging` | Scripts and files for each system: `macos`, `windows`, and `linux`. The file `game.sh` has the name of the game. |
+| `packaging` | Scripts and files for each system: `macos`, `windows`, and `linux`. The folder `art` has the pictures of the installation. The file `game.sh` has the name of the game. |
 | `scripts` | The scripts for the Git account and for the secrets of a release on GitHub |
 | `dist` | The files for the players, after a build. Git ignores this folder. |
 

@@ -3,6 +3,7 @@
 use loose_audio::Audio;
 use loose_threads::session::Session;
 use loose_threads::settings::{Store, folder};
+use loose_threads::update::Updates;
 use loose_threads::window::App;
 use loose_threads::NAME;
 use std::io::Write;
@@ -14,7 +15,9 @@ fn main() {
         write_problem(&format!("{facts}\n{}", std::backtrace::Backtrace::force_capture()));
         usual(facts);
     }));
-    let mut app = App::new(Session::new(Store::usual(), Audio::new()));
+    let mut session = Session::new(Store::usual(), Audio::new());
+    session.updates = Updates::start(session.settings.skipped_version.clone());
+    let mut app = App::new(session);
     app.starts_full_screen = std::env::args().any(|a| a == "--full-screen");
     if let Err(problem) = app.run() {
         write_problem(&problem);

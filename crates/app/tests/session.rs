@@ -4,6 +4,7 @@ use loose_audio::{Audio, Track};
 use loose_rules::Level;
 use loose_threads::session::{Phase, Session};
 use loose_threads::settings::{Key, Length, Role, Seat, Settings, Store};
+use loose_threads::update::{Release, Step};
 use std::fs;
 use winit::keyboard::{Key as Meaning, KeyCode, NamedKey};
 
@@ -49,6 +50,24 @@ fn names_are_clean() {
     session.draft = "Mia".into();
     press(&mut session, KeyCode::Escape);
     assert_eq!(session.seat_name(0), "Madder");
+}
+
+#[test]
+fn a_new_version_waits_for_a_free_menu() {
+    let mut session = session();
+    let ready = Step::Ready(Release { version: "9.8.7".into(), ..Default::default() });
+    session.updates.set(ready.clone());
+    session.begin_naming(0);
+    assert_eq!(session.update(), None, "The message does not stop a player who types.");
+    session.finish_naming();
+    assert_eq!(session.update(), Some(ready.clone()));
+    press(&mut session, KeyCode::Space);
+    assert!(session.phase == Phase::Menu && session.update() == Some(ready.clone()), "Only a click starts an update.");
+    session.skip_update();
+    assert_eq!((session.update(), session.settings.skipped_version.as_deref()), (None, Some("9.8.7")));
+    session.start_match();
+    session.updates.set(ready);
+    assert_eq!(session.update(), None, "The message does not show in a match.");
 }
 
 #[test]

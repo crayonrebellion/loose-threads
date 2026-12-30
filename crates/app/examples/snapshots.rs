@@ -9,6 +9,7 @@ use loose_threads::screen::{Interface, Screen};
 use loose_threads::session::{Panel, Phase, Session};
 use loose_threads::settings::{Key, Length, Role, Store};
 use loose_threads::ui::{self, Pictures, Wish};
+use loose_threads::update::{Place, Release, Step, Updates};
 use std::path::PathBuf;
 use std::time::Instant;
 use winit::keyboard::{Key as Meaning, KeyCode, NamedKey};
@@ -138,6 +139,30 @@ fn main() {
 fn test(stage: &mut Stage, store: &Store) {
     stage.play(6.0);
     stage.shoot("01-menu");
+
+    // The label about a new version. The keys do not start a match or an update.
+    let ready = || Step::Ready(Release { version: "9.8.7".into(), ..Default::default() });
+    stage.session.updates.set(ready());
+    stage.shoot("01-update-page");
+    stage.space();
+    check("a key does not start a match or an update", stage.session.phase == Phase::Menu && stage.session.updates.step() == ready());
+    stage.click(640.0 + 90.0, 430.0 + 113.0);
+    check("Later closes the label", stage.session.updates.step() == Step::None && stage.session.settings.skipped_version.is_none());
+    stage.session.updates = Updates::new("", Place::Installed, PathBuf::new());
+    stage.session.updates.set(ready());
+    stage.shoot("01-update-ready");
+    stage.click(690.0, 165.0);
+    check("the menu below the label gets no clicks", stage.session.naming.is_none());
+    stage.click(640.0 - 60.0, 430.0 + 113.0);
+    check("the game remembers the version that the players skip", stage.session.updates.step() == Step::None && stage.session.settings.skipped_version.as_deref() == Some("9.8.7"));
+    stage.session.updates.set(Step::Loading(0.4));
+    stage.shoot("01-update-loading");
+    stage.click(640.0, 430.0 + 113.0);
+    check("Stop closes the label", stage.session.updates.step() == Step::None);
+    stage.session.updates.set(Step::Failed("The download stopped. Look at your internet connection, and try again.".into()));
+    stage.shoot("01-update-failed");
+    stage.press(KeyCode::Escape, Meaning::Named(NamedKey::Escape));
+    check("Escape closes the label", stage.session.updates.step() == Step::None);
 
     // Names
     stage.click(690.0, 165.0);
